@@ -1,0 +1,21 @@
+# datasets and videos (FaceForensics++ terms: no redistribution)
+data/
+download.py
+*.mp4
+*.MP4
+*.mov
+*.MOV
+*.m4v
+*.avi
+
+# generated output
+results/
+
+# local launchers
+*.command
+
+# environment
+venv/
+__pycache__/
+.pytest_cache/
+.DS_Store
