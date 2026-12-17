@@ -39,7 +39,8 @@ If disk space forces a smaller train or val set, it's cut before any video is an
 The same for every clip, real or generated.
 
 - **Length.** The first 4.0 s, the shortest clip length in SynthForensics. Shorter clips are excluded and counted.
-- **Frame rate.** Nothing is ever interpolated. Each generated clip is compared with real clips at nearly the same frame rate: a real clip is decimated (every *k*-th frame kept) to the rate closest to the generator's, and used only if the two rates differ by less than 10%. Of the 300 FF++ originals already downloaded, 53% are 25 fps and 45% are 30 fps, so 24–25 fps generators pair with 25 fps reals, 16 fps generators with 30 fps reals decimated to 15 fps, and 8 fps generators with either (25 ÷ 3 or 30 ÷ 4). Unmatched pairs are counted and reported. This matters because per-frame noise spreads over a frequency range that grows with the frame rate. With the same per-frame noise, an 8 fps clip has about 3× the noise power per Hz of a 25 fps clip, which lowers pulse SNR by about 5 dB and raises flicker power, with nothing to do with how the clip was made.
+- **Frame rate.** Nothing is ever interpolated. Each generated clip is compared with real clips at nearly the same frame rate: a real clip is decimated (every *k*-th frame kept) to the rate closest to the generator's, and used only if the two rates differ by less than 10%. Of the 300 FF++ originals already downloaded, 53% are 25 fps and 45% are 30 fps, so 24–25 fps generators pair with 25 fps reals, 16 fps generators with 30 fps reals decimated to 15 fps, and 8 fps generators with either (25 ÷ 3 or 30 ÷ 4). Unmatched pairs are counted and reported. This matters because per-frame noise spreads over a frequency range that grows with the frame rate. With the same per-frame noise, an 8 fps clip has about 3× the noise power per Hz of a 25 fps clip, which lowers pulse SNR by about 5 dB and raises flicker power, with nothing to do with how the clip was made. Frames are dropped without filtering first, so real and generated clips keep the same per-frame noise (see More checks for a filtered version). The write-up includes a table of each generator's frame rate, the real clips it was matched with and the bands that frame rate allows.
+- **What the matching drops.** For each combination, the write-up reports how many pairs were kept and dropped, which source frame rates were dropped, and whether kept and dropped source videos differ in resolution, face size, brightness and bitrate. 25 fps is the TV standard in Europe and most of the world, and 30 fps in the Americas and Japan, so different generators may end up tested on different kinds of source video. Each generator's results are also reported on all of its clips, compared unpaired with every real clip matched to its frame rate, next to the paired results.
 - **Regions.** The Part 1 landmark regions (YuNet on every frame, seven skin regions) and a pooled face, the pixel-weighted mean of the seven. Two background patches: squares with sides 10% of the frame height in the top-left and top-right corners, inset 5%. A patch that overlaps the face box (enlarged 20%) in more than 10% of frames is dropped for that clip. The full frame is a third control region.
 - **Signals.** POS on each region's mean RGB, as in Part 1. Spectra use the whole 4 s window (Hann, zero-padded), so frequency resolution is about 0.25 Hz, or 15 BPM.
 - **Bands, kept separate.** Pulse: 0.7–3.0 Hz (42–180 BPM), within 80% of Nyquist down to 7.5 fps. Flicker: 4 Hz up to 0.4 × the frame rate (the lower of the two in a pair), capped at 12 Hz. Where that band is under 2 Hz wide (below 15 fps), flicker isn't measured.
@@ -110,8 +111,9 @@ Every Q1–Q3 measure is also computed on the control inputs below, through exac
 4. **Real vs real (cross-dataset).** FF++ originals against DFD originals, matched by frame rate the same way. This is a cross-dataset control, not a camera control: the two sets also differ in compression, recording conditions, subjects and resolution. If FF++ and DFD reals separate on a measure at least as well as real and generated clips do, the measure is reported as mostly tracking where a video came from.
 5. **Shuffled labels.** Each detector is retrained 10 times on shuffled labels. The mean AUC must fall within 0.45–0.55. If it doesn't, something leaks, and analysis stops until it's found.
 
-Two more checks:
+More checks:
 
+- **Filtered decimation.** Dropping frames without filtering lets fast changes, such as mouth movement while talking (about 4–5 Hz), fold into the pulse band at 8 fps. Every frame-rate-matched comparison is repeated with each group of *k* real frames averaged into one before the pipeline runs, as if the camera's shutter stayed open for the whole frame. Averaging also lowers the real clips' noise, which is why it isn't the main method. If a conclusion changes, both versions are reported.
 - **Face size.** Bigger faces average away more noise. Every paired comparison is repeated with each measure adjusted for log face size, using a linear fit per measure made on real train clips only and frozen. If a conclusion changes, both versions are reported.
 - **Compression.** The final test is rerun on the CRF 40 versions and the FF++ c40 originals, with everything frozen. FF++ originals were compressed by YouTube and again for FF++, while generated clips were compressed once. This check and the cross-dataset control limit that difference but can't remove it.
 
@@ -128,13 +130,13 @@ Two more checks:
 2. Download the split files and metadata (no video), build the seeded ID lists and commit them.
 3. Download the videos and process train and val only.
 4. Develop on train and val: set the thresholds, calibrations and adjustments, and run leave-one-generator-out and the controls. Code can change freely here. Changes to anything fixed in this file go under Deviations.
-5. Freeze: commit the code, thresholds, calibrations and trained models, and tag the commit `part2-frozen`.
+5. Freeze, once the WHOOP check passes: commit the code, thresholds, calibrations and trained models, and tag the commit `part2-frozen`.
 6. Only then process the test split, the DFD clips, the CRF 40 versions and the external set, and score them once.
 7. Write up.
 
 ## Sanity check: WHOOP
 
-A 60 s webcam recording of a still face, lit from the front, while a WHOOP strap records heart rate. The pipeline's heart rate for the full minute should be within 5 BPM of WHOOP's average over the same minute. If it isn't, the pipeline is fixed before Part 2 runs. The error of single 4 s windows is reported too, since that's the clip length in Part 2. This checks that the pipeline finds a real pulse on a real camera. It says nothing about generated video, and WHOOP is a reference, not ground truth.
+A 60 s webcam recording of a still face, lit from the front, while a WHOOP strap records heart rate. The pipeline's heart rate for the full minute should be within 5 BPM of WHOOP's average over the same minute. If it misses, the cause is found before the freeze: a bug gets fixed, a bad recording gets redone, and no setting is tuned to make this one recording match. Downloading and development don't wait for this check. The error of single 4 s windows is reported too, since that's the clip length in Part 2. This checks that the pipeline finds a real pulse on a real camera. It says nothing about generated video, and WHOOP is a reference, not ground truth.
 
 ## External check
 
@@ -143,7 +145,7 @@ Clips from commercial generators (Sora, Veo and others) that clearly show a face
 ## Known limitations
 
 - 4 s clips give about 15 BPM resolution, so heart-rate agreement is coarse and rhythm is exploratory.
-- Frame-rate matching keeps about half the pairs for the 16 and 24–25 fps generators.
+- Frame-rate matching keeps about half the pairs for the 16 and 24–25 fps generators, and the kept pairs may not represent the rest (see What the matching drops).
 - A T2V clip shares a caption with its source video, not a person, so pairing controls less for T2V than for I2V.
 - Real and generated clips have different compression histories (see Compression).
 - Open generators only. Commercial models appear only in the small external check.
@@ -154,7 +156,7 @@ FF++, DFD and SynthForensics are used for non-commercial research only, under th
 
 ## Deviations
 
-None yet.
+- **17 December 2026, before any data was downloaded.** Changed after an outside review: a table of each generator's frame rate and usable bands; a filtered version of every frame-rate-matched comparison, with frames averaged before they're dropped; a softer WHOOP rule (find the cause of a miss, never tune to one recording, required before the freeze rather than before development); and reporting of the pairs dropped by frame-rate matching, with results on all clips next to the paired results.
 
 ## References
 
