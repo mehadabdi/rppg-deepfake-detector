@@ -19,3 +19,6 @@ venv/
 __pycache__/
 .pytest_cache/
 .DS_Store
+
+# trace cache from extract_features.py
+cache/

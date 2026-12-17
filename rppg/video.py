@@ -47,21 +47,39 @@ class FaceTracker:
     """
 
     def __init__(self, move_thresh: float = 0.06, size_thresh: float = 0.08,
-                 slow: float = 0.03, fast: float = 0.5, min_size: int = 80):
+                 slow: float = 0.03, fast: float = 0.5, min_size: int = 80,
+                 detect_width: int = 480, detect_every: int = 1):
         self.detector = load_face_detector()
         self.move_thresh, self.size_thresh = move_thresh, size_thresh
         self.slow, self.fast, self.min_size = slow, fast, min_size
+        self.detect_width, self.detect_every = detect_width, max(1, detect_every)
         self.box: Optional[np.ndarray] = None
         self.detected = False  # whether the last update found a face
+        self._frame = 0
+
+    def _detect(self, frame: np.ndarray) -> Optional[np.ndarray]:
+        """Largest face as (x, y, w, h) in full-resolution pixels. Detection runs on a
+        downscaled copy for speed; the box is only used to place the regions."""
+        gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
+        scale = min(1.0, self.detect_width / gray.shape[1])
+        if scale < 1.0:
+            gray = cv2.resize(gray, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA)
+        min_px = max(24, int(self.min_size * scale))
+        faces = self.detector.detectMultiScale(gray, scaleFactor=1.2, minNeighbors=5,
+                                               minSize=(min_px, min_px))
+        if len(faces) == 0:
+            return None
+        return np.array(max(faces, key=lambda f: f[2] * f[3]), dtype=float) / scale
 
     def update(self, frame: np.ndarray) -> Optional[np.ndarray]:
-        gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
-        faces = self.detector.detectMultiScale(gray, scaleFactor=1.2, minNeighbors=5,
-                                               minSize=(self.min_size, self.min_size))
-        self.detected = len(faces) > 0
+        self._frame += 1
+        if self.box is not None and (self._frame - 1) % self.detect_every:
+            self.detected = True  # between detections the box holds still
+            return self.box
+        det = self._detect(frame)
+        self.detected = det is not None
         if not self.detected:
             return self.box  # keep the last box through brief misses
-        det = np.array(max(faces, key=lambda f: f[2] * f[3]), dtype=float)
         if self.box is None:
             self.box = det
             return self.box
@@ -109,7 +127,8 @@ def _draw(frame: np.ndarray, box: Sequence[float], text: str) -> None:
 
 
 def extract_traces(source: Union[str, int], fixed_box: Optional[Sequence[int]] = None,
-                   show: bool = False, max_seconds: Optional[float] = None) -> Traces:
+                   show: bool = False, max_seconds: Optional[float] = None,
+                   detect_every: int = 1) -> Traces:
     """Read a video file (or webcam index) and return per-region color traces.
 
     For a webcam, frames are processed as they arrive (no compression step) and
@@ -123,7 +142,7 @@ def extract_traces(source: Union[str, int], fixed_box: Optional[Sequence[int]] =
     if not cap.isOpened():
         raise IOError(f"could not open {source!r}")
     fps = cap.get(cv2.CAP_PROP_FPS) or 30.0
-    tracker = None if fixed_box is not None else FaceTracker()
+    tracker = None if fixed_box is not None else FaceTracker(detect_every=detect_every)
 
     rows: Dict[str, list] = {name: [] for name in REGIONS}
     boxes, stamps = [], []
