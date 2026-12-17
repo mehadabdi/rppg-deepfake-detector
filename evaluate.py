@@ -41,7 +41,8 @@ TASKS = {"real vs Deepfakes": ["Deepfakes"],
          "real vs NeuralTextures": ["NeuralTextures"],
          "real vs both": FAKES}
 SET_COLORS = {"global SNR": "#999999", "pulse": "#257de0", "color noise": "#00b894",
-              "pulse + color noise": "#f47230"}
+              "pulse + color noise": "#f47230",
+              "80/20 rotation": "#f47230", "fit on development pairs": "#257de0"}
 MAIN_SET = "pulse + color noise"
 
 # Found on the development pairs, fixed before the held-out videos were downloaded.
@@ -207,10 +208,11 @@ def pooled_cross_validated(dev: pd.DataFrame, test: pd.DataFrame, features: list
     held-out pairs played no part in choosing the method."""
     out = {}
     for task, fakes in TASKS.items():
-        data = pd.concat([task_subset(dev, fakes).assign(held=False),
-                          task_subset(test, fakes).assign(held=True)], ignore_index=True)
+        parts = [task_subset(dev, fakes), task_subset(test, fakes)]
+        data = pd.concat(parts, ignore_index=True)
+        held = np.r_[np.zeros(len(parts[0]), bool), np.ones(len(parts[1]), bool)]
         X, y = data[features].to_numpy(float), data["label"].to_numpy()
-        groups, held = data["group"].astype(str).to_numpy(), data["held"].to_numpy()
+        groups = data["group"].astype(str).to_numpy()
         aucs, accs, oof_mean = [], [], np.zeros(len(data))
         for r in range(repeats):
             oof = np.zeros(len(data))
@@ -224,7 +226,8 @@ def pooled_cross_validated(dev: pd.DataFrame, test: pd.DataFrame, features: list
         out[task] = {"n_real": int((yh == 0).sum()), "n_fake": int((yh == 1).sum()),
                      "train_videos_per_fold": int(round(len(data) * (n_splits - 1) / n_splits)),
                      "auc": float(np.mean(aucs)), "auc_ci": _bootstrap_ci(yh, sh, gh, roc_auc_score),
-                     "accuracy": float(np.mean(accs)), "accuracy_ci": _bootstrap_ci(yh, sh, gh, acc)}
+                     "accuracy": float(np.mean(accs)), "accuracy_ci": _bootstrap_ci(yh, sh, gh, acc),
+                     "y": yh, "score": sh}
     return out
 
 
@@ -397,12 +400,14 @@ def main() -> None:
 
     if test is not None:
         held = holdout_test(df, test, features)
-        plot_roc({t: {MAIN_SET: (h["y"], h["score"], f"{h['auc']:.2f}")} for t, h in held.items()},
+        pooled = pooled_cross_validated(df, test, features)
+        plot_roc({t: {"80/20 rotation": (pooled[t]["y"], pooled[t]["score"], f"{pooled[t]['auc']:.2f}"),
+                      "fit on development pairs": (held[t]["y"], held[t]["score"], f"{held[t]['auc']:.2f}")}
+                  for t in TASKS},
                  out(f"roc_holdout_{tag}.png"), " (held-out)")
         plot_paired(test, out(f"paired_holdout_{tag}.png"))
-        pooled = pooled_cross_validated(df, test, features)
         metrics["holdout"] = {t: _strip(h) for t, h in held.items()}
-        metrics["holdout_80_20"] = pooled
+        metrics["holdout_80_20"] = {t: _strip(h) for t, h in pooled.items()}
         metrics["holdout_findings"] = check_findings(test)
         for title, res in [("held-out, headline: 80/20 rotation over all pairs, scored on new pairs only", pooled),
                            ("held-out, strict: fit on development pairs, scored once on new pairs", held)]:

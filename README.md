@@ -23,19 +23,31 @@ video ─► face landmarks ─► mean RGB per skin region ─► rPPG (POS) �
 
 ## Results
 
-FaceForensics++ (c23). The **development set** is 50 source pairs: 100 real videos plus the 100 Deepfakes and 100 NeuralTextures fakes made from them. Every video is cropped to its first 10 seconds so clip length can't act as a cue (NeuralTextures clips are shorter on average). Every design choice was made on this set. A separate set of new pairs is held out for one final test.
+FaceForensics++ (c23), 150 source pairs: 300 real videos plus the 300 Deepfakes and 300 NeuralTextures fakes made from them. Every video is cropped to its first 10 seconds so clip length can't act as a cue (NeuralTextures clips are shorter on average). Every design choice was made on 50 **development** pairs. The other 100 pairs (600 videos) were processed only after the method, and how it would be scored, were fixed in commit `3439afd`. They were then tested once.
 
-**1. "Fakes have no heartbeat" doesn't hold.** Whole-face pulse SNR, the cue early physiological detectors relied on, is close to chance (AUC 0.50–0.56). This is consistent with Seibold et al. (2025).
+**Held-out test: 600 videos never used in development**
 
-**2. The signal changes where the fake was generated, and nowhere else.** Comparing each fake with the real video it was made from:
-- **NeuralTextures** re-renders the lower face. Relative to the same face's forehead, the **cheek pulse is 23% weaker** (median; weaker in 83 of 100 pairs, p ≈ 10⁻¹³). The forehead pulse itself doesn't change (p = 0.41).
-- **Deepfakes** swap the inner face. Relative to the forehead, **cheek color noise above 4 Hz is 4.4× higher** (median; higher in 90 of 100 pairs, p ≈ 10⁻¹⁶). Forehead color noise doesn't change (p = 0.83).
+| | AUC | balanced accuracy |
+|---|---|---|
+| real vs Deepfakes | 0.93 [0.91, 0.95] | **85%** [81, 88] |
+| real vs NeuralTextures | 0.84 [0.81, 0.87] | **78%** [75, 82] |
+| real vs both | 0.84 [0.82, 0.87] | **76%** [72, 78] |
 
-Each fake is compared with its own source video, and the untouched forehead acts as a control, so these differences come from the manipulation itself, not from the person, the camera or where the video came from.
+The headline estimate, chosen before testing, rotates an 80/20 split over all 150 pairs (5 source-disjoint folds) and counts only predictions on the new pairs, so each model trains on about 720 videos. Brackets are 95% intervals from resampling whole pairs. A stricter check fits only on the 300 development videos and scores each new video once. It gives 81%, 73% and 73% (AUC 0.91, 0.79, 0.81), in line with the development estimates, so the design choices didn't overfit the development set. The gap between the two shows that more training data still helps.
 
-![Paired comparison of each fake with its own source video](figures/paired_c23.png)
+![ROC curves on the held-out pairs](figures/roc_c23.png)
 
-**3. Detector, cross-validated on the development pairs.** Folds are disjoint by source pair, so a real video and every fake made from it are always on the same side. The split is repeated 10 times. The model averages a logistic regression and a random forest (194 features).
+**1. "Fakes have no heartbeat" doesn't hold.** Whole-face pulse SNR, the cue early physiological detectors relied on, is close to chance (AUC 0.50–0.56 on the development pairs). This is consistent with Seibold et al. (2025).
+
+**2. The signal changes where the fake was generated, and nowhere else.** Each fake is compared with the real video it was made from, on the 100 held-out pairs:
+- **NeuralTextures** re-renders the lower face. Relative to the same face's forehead, the **cheek pulse is 25% weaker** (median; weaker in 83% of 200 fakes, p < 10⁻²²). The forehead pulse itself doesn't change (p = 0.73).
+- **Deepfakes** swap the inner face. Relative to the forehead, **cheek color noise above 4 Hz is 3.8× higher** (median; higher in 92% of 200 fakes, p < 10⁻³¹). Forehead color noise doesn't change (p = 0.25).
+
+Both effects were found on the development pairs first (23% weaker in 83%; 4.4× higher in 90%), and these tests were fixed before the held-out videos were processed. The untouched forehead acts as a control, so the differences come from the manipulation itself, not from the person, the camera or where the video came from.
+
+![Paired comparison of each fake with its own source video, held-out pairs](figures/paired_c23.png)
+
+**3. What the detector relies on.** Cross-validated on the development pairs, with folds disjoint by source pair and 10 repeats. The model averages a logistic regression and a random forest over 194 features.
 
 | AUC (balanced accuracy) | global SNR | pulse | color noise | pulse + color noise | shuffled labels |
 |---|---|---|---|---|---|
@@ -43,20 +55,10 @@ Each fake is compared with its own source video, and the untouched forehead acts
 | real vs NeuralTextures | 0.50 | 0.73 | 0.75 | **0.78** (70%) | 0.48 |
 | real vs both | 0.53 | 0.63 | 0.78 | **0.79** (70%) | 0.50 |
 
-Most of the Deepfakes signal is color noise, not pulse. This matches Harraq & Aldwairi (2026), who found that rPPG-style detectors mostly pick up frame-to-frame color flicker from face synthesis. NeuralTextures is where pulse features carry real weight.
-
-These numbers guided the design, so they are optimistic. An earlier version (face-box regions, detector on every third frame, logistic regression) scored 0.68, 0.61 and 0.61.
-
-![ROC curves](figures/roc_c23.png)
-
-**4. Held-out test.** *Pending.* The method above is frozen as of this commit, and so is how it will be scored. The test set is 100 new source pairs (600 videos) that played no part in development. Two estimates, both fixed in advance:
-- **Headline:** an 80/20 split rotated over all 150 pairs (5 source-disjoint folds), counting only the predictions on new pairs. Each model trains on about 80% of the 900 videos, close to a final model trained on all of them.
-- **Strict check:** fit on the 50 development pairs only, then score each new video once.
-
-The two paired findings are also re-tested on the new pairs.
+Most of the Deepfakes signal is color noise, not pulse. This matches Harraq & Aldwairi (2026), who found that rPPG-style detectors mostly pick up frame-to-frame color flicker from face synthesis. NeuralTextures is where pulse features carry real weight. An earlier version (face-box regions, detector on every third frame, logistic regression only) scored 0.68, 0.61 and 0.61.
 
 **Limitations.**
-- One compression level (c23) and two manipulation methods from 2019. Newer generators, such as diffusion-based ones, aren't tested.
+- One dataset, one compression level (c23) and two manipulation methods from 2019. The held-out pairs come from the same dataset as the development pairs. Other datasets and newer generators, such as diffusion-based ones, aren't tested.
 - YouTube talking-head videos, with a lot of head and mouth motion.
 - Color noise is a synthesis artifact, not physiology. A generator with temporally smooth output could remove it. It may also include tiny frame-to-frame jitter in the landmarks of a synthesized face, which moves the regions.
 - The NeuralTextures effect could be lost pulse or the renderer smoothing skin color over time. Both come from the manipulation, but this analysis can't separate them.
@@ -107,7 +109,7 @@ python evaluate.py results/features_c23_landmarks.csv --cache cache/c23_landmark
 - [x] Unit tests on synthetic signals
 - [x] Paired analysis and detector with source-disjoint splits
 - [x] Landmark-placed regions and forehead-relative features
-- [ ] Held-out test on new source pairs (protocol fixed, running)
+- [x] Held-out test on new source pairs
 - [ ] Validate against a reference heart rate (smartwatch)
 - [ ] Robustness to compression (c23 vs. c40)
 - [ ] Web demo
