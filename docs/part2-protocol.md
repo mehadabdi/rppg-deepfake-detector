@@ -1,0 +1,167 @@
+# Part 2 protocol: fully generated video
+
+Fixed on 17 December 2026, before any SynthForensics video was downloaded. Only the dataset card and file layout have been read. Any later change is recorded under [Deviations](#deviations), with the date and the reason, before the analysis it affects is run. Part 1 results are at commit `353b003`.
+
+## What Part 2 asks
+
+Part 1 found two effects in FaceForensics++ fakes, each measured against the same face's forehead: a weaker cheek pulse after NeuralTextures, and extra cheek color noise after Deepfakes. Both methods edit a real video, so the rest of the face keeps the real person's pulse. Text-to-video (T2V) and image-to-video (I2V) models generate every frame. There's no source video to inherit a pulse from and no untouched region to compare against.
+
+Earlier work points both ways. The NFI (2026) found rPPG informative for fully generated videos. Harraq & Aldwairi (2026) found that on talking-face and reenactment fakes, rPPG-style detectors score almost perfectly from the background and the full frame as well as from the face, and better from the 4–12 Hz band than from the pulse band. A single accuracy number can't tell a pulse apart from these other signals, so Part 2 asks four separate questions:
+
+1. **Pulse detectability.** Is there a pulse-like signal on generated faces?
+2. **Physiological consistency.** When there is one, does it behave like blood flow?
+3. **Temporal artifacts.** Is there extra color flicker above the pulse band?
+4. **Generalization.** Does a detector built from these measurements work on generators it never saw, and does it beat baselines that don't look for a pulse at all?
+
+## Data
+
+**Generated.** [SynthForensics](https://huggingface.co/datasets/SynthForensics/SynthForensics) (CC BY-NC 4.0), eight open generators. CogVideoX, Wan2.1, SkyReels-V2, MAGI-1, Helios, LTX-2.3 and daVinci-MagiHuman have T2V and I2V versions, and Self-Forcing is T2V only, for 15 generator–mode combinations. Each clip is made from one FF++ or DFD source video: T2V clips from a caption of it, I2V clips from one of its frames. The CRF 23 versions are used, the closest match to FF++ c23.
+
+**Real.** The FF++ original (c23) of each source video. DFD originals (c23) for the cross-dataset control, downloaded with the FF++ script.
+
+**Splits.** SynthForensics' `train.json`, `val.json` and `test.json`, which follow the official FF++ split by source video. Everything made from one source video stays in that video's split. DFD-derived clips are test only.
+
+**Held-out generators.** LTX-2.3 and daVinci-MagiHuman are never used for training, tuning, thresholds or calibration. Both came out in 2026, and daVinci-MagiHuman is built for realistic people, so they're the closest in the set to what people will upload to the website. The other six are the development generators (11 combinations).
+
+**Sample.** Drawn with seed 20261217 once the split files are downloaded, and committed as ID lists before any video is analyzed. In train, val and DFD, a source video is only assigned combinations its real video can be matched to by frame rate (see Preprocessing), with counts kept as even as possible. The test set takes every combination.
+
+| set | source videos | generated clips |
+|---|---|---|
+| train | all 720 FF++ train IDs | up to 4 development combinations each (2,880) |
+| val | all 140 FF++ val IDs | up to 5 development combinations each (700) |
+| test | all 140 FF++ test IDs | all 15 combinations each (2,100) |
+| DFD test | 120 DFD IDs | up to 5 of the 15 combinations each (600) |
+
+If disk space forces a smaller train or val set, it's cut before any video is analyzed, by keeping the first IDs of the seeded list. The test sets are never cut. Missing or unreadable files are counted and reported, not replaced.
+
+## Preprocessing
+
+The same for every clip, real or generated.
+
+- **Length.** The first 4.0 s, the shortest clip length in SynthForensics. Shorter clips are excluded and counted.
+- **Frame rate.** Nothing is ever interpolated. Each generated clip is compared with real clips at nearly the same frame rate: a real clip is decimated (every *k*-th frame kept) to the rate closest to the generator's, and used only if the two rates differ by less than 10%. Of the 300 FF++ originals already downloaded, 53% are 25 fps and 45% are 30 fps, so 24–25 fps generators pair with 25 fps reals, 16 fps generators with 30 fps reals decimated to 15 fps, and 8 fps generators with either (25 ÷ 3 or 30 ÷ 4). Unmatched pairs are counted and reported. This matters because per-frame noise spreads over a frequency range that grows with the frame rate. With the same per-frame noise, an 8 fps clip has about 3× the noise power per Hz of a 25 fps clip, which lowers pulse SNR by about 5 dB and raises flicker power, with nothing to do with how the clip was made.
+- **Regions.** The Part 1 landmark regions (YuNet on every frame, seven skin regions) and a pooled face, the pixel-weighted mean of the seven. Two background patches: squares with sides 10% of the frame height in the top-left and top-right corners, inset 5%. A patch that overlaps the face box (enlarged 20%) in more than 10% of frames is dropped for that clip. The full frame is a third control region.
+- **Signals.** POS on each region's mean RGB, as in Part 1. Spectra use the whole 4 s window (Hann, zero-padded), so frequency resolution is about 0.25 Hz, or 15 BPM.
+- **Bands, kept separate.** Pulse: 0.7–3.0 Hz (42–180 BPM), within 80% of Nyquist down to 7.5 fps. Flicker: 4 Hz up to 0.4 × the frame rate (the lower of the two in a pair), capped at 12 Hz. Where that band is under 2 Hz wide (below 15 fps), flicker isn't measured.
+- **Dropped from Part 1's features.** The flicker ÷ pulse-band power ratio, and frame-to-frame jitter (plain and windowed). Both mix the two bands.
+- **Face size.** The pixel count of the seven regions is recorded for every clip.
+
+## Q1. Pulse detectability
+
+- **Pulse SNR** of the pooled face, as in Part 1: power within 0.1 Hz of the highest peak and 0.2 Hz of its first harmonic, relative to the rest of the band, in dB.
+- **Peak ratio:** the highest peak's power over the next-highest peak at least 0.5 Hz away (log). A low value means there are two candidate heart rates.
+- **Detectable pulse:** SNR at or above the 10th percentile of real train clips at the same frame rate, so about 90% of real clips pass by design. Thresholds come from real train clips only and are frozen before any val or test clip is scored.
+- **Reported:** pass rates for real clips and for each combination, and paired comparisons of both measures.
+- **Exploratory: periodic generation artifacts.** Video generators decode frames in fixed groups (often 4 or 8 frames per latent frame), and some generate in longer chunks. The boundaries can leave a periodic artifact at the frame rate divided by the group length, and that can fall inside the pulse band: an 8 fps clip decoded in groups of 4 can carry a 2 Hz artifact, which reads as 120 BPM. Pulse-band peaks in generated clips are checked against these frequencies.
+
+## Q2. Physiological consistency
+
+Real blood flow reaches the whole face at almost the same moment, and it changes red, green and blue in a typical ratio. These measures are computed on clips that pass Q1 (paired tests use pairs where both clips pass) and, as a secondary analysis, on all clips. The face heart rate is the highest pulse-band peak of the pooled face.
+
+- **Rate agreement:** the difference in BPM between the forehead's and the cheeks' heart rates.
+- **Coherence** between the forehead and cheek pulse signals at the face heart rate (2 s segments, 50% overlap). The phase difference there, which should be near zero for real skin, is reported alongside.
+- **Cheek ÷ forehead pulse amplitude** (log), the Part 1 NeuralTextures measure.
+- **Harmonic ratio:** power at twice the heart rate over power at the heart rate, where twice the heart rate is below 0.4 × the frame rate.
+- **RGB signature.** At the face heart rate, the pulse amplitudes of the normalized channels give log(R/G) and log(B/G). Their mean and covariance come from real train clips that pass Q1 and are frozen before any val or test clip is scored. The measure is each clip's Mahalanobis distance from that mean. No calibration uses val or test data.
+- **Exploratory: rhythm.** 4 s holds about 4 to 8 beats at typical heart rates, too few for claims about beat-to-beat variability.
+
+## Q3. Temporal artifacts
+
+Measured only where the flicker band is at least 2 Hz wide.
+
+- **Flicker power** of the pooled face (log), green channel as in Part 1, with red and blue reported alongside.
+- **Cheek ÷ forehead flicker power** (log), the Part 1 Deepfakes measure.
+- **Face ÷ background flicker power** (log).
+- **Exploratory:** flicker peaks at the group and chunk frequencies from Q1.
+
+## Q4. Generalization
+
+**Detectors.** The two rPPG detectors and the format-only baseline use Part 1's model unchanged: logistic regression (C = 0.05) and a random forest (300 trees, at least 3 samples per leaf) with balanced class weights, probabilities averaged. Nothing is tuned.
+
+- **Face** (main detector): the Q1–Q3 measures from the face regions, including the within-face ratios.
+- **Background:** the same measures from the background patches and the full frame.
+- **Format only:** frame width and height, face size, face brightness and head motion.
+- **CLIP reference:** frozen CLIP ViT-B/32 embeddings of the face crop in 8 evenly spaced frames, averaged, with logistic regression (C = 1). Harraq & Aldwairi found frozen CLIP features did as well as rPPG features.
+
+A measure that can't be computed at a clip's frame rate is filled with the training median. Real and generated clips are matched by frame rate, so this can't separate them.
+
+**Training.** The train split of the six development generators, T2V and I2V, each generated clip with its frame-rate-matched source real.
+
+**Development.** Leave one generator out: train on five, score the sixth on val. Run as often as needed.
+
+**Final test, run once.** Train on all six development generators, then score:
+
+1. the test split of the six development generators,
+2. the test split of the two held-out generators,
+3. DFD-derived clips against DFD reals,
+4. DFD reals alone, as the share wrongly flagged as generated.
+
+AUC is computed per combination (generated clips against real clips matched to their frame rate) and averaged over combinations. Balanced accuracy at a 0.5 threshold is the secondary number.
+
+**Reading the result.** A held-out AUC close to the leave-one-out AUC means the cues carry over to new generators. A large drop means the detector learned traits of particular generators. If the CLIP or format-only baseline matches the face detector on the held-out generators, or the background detector matches it anywhere, the write-up says so plainly.
+
+## Controls
+
+Every Q1–Q3 measure is also computed on the control inputs below, through exactly the same extraction and scoring. For each measure, *separation* is its single-feature AUC between generated and real clips, with the direction taken from train data and frozen.
+
+1. **Background patches.** A pulse-like peak in the background is never read as a pulse. The background tests whether a difference between real and generated clips is video-wide (codec, lighting, the generator's whole output) rather than on the face. A face result counts as face-specific only if face separation minus background separation has a 95% interval above zero.
+2. **Full frame.** The same test at the coarsest scale.
+3. **Frame shuffle.** Frames are put in random order (fixed seed) before extraction. This removes all timing and keeps each frame's content. A difference that survives shuffling comes from single frames, not from anything over time, and is reported that way.
+4. **Real vs real (cross-dataset).** FF++ originals against DFD originals, matched by frame rate the same way. This is a cross-dataset control, not a camera control: the two sets also differ in compression, recording conditions, subjects and resolution. If FF++ and DFD reals separate on a measure at least as well as real and generated clips do, the measure is reported as mostly tracking where a video came from.
+5. **Shuffled labels.** Each detector is retrained 10 times on shuffled labels. The mean AUC must fall within 0.45–0.55. If it doesn't, something leaks, and analysis stops until it's found.
+
+Two more checks:
+
+- **Face size.** Bigger faces average away more noise. Every paired comparison is repeated with each measure adjusted for log face size, using a linear fit per measure made on real train clips only and frozen. If a conclusion changes, both versions are reported.
+- **Compression.** The final test is rerun on the CRF 40 versions and the FF++ c40 originals, with everything frozen. FF++ originals were compressed by YouTube and again for FF++, while generated clips were compressed once. This check and the cross-dataset control limit that difference but can't remove it.
+
+## Statistics
+
+- The unit is the source video (for DFD, the actor). Intervals are 95% bootstrap intervals over source videos, 2,000 resamples.
+- Paired tests compare each generated clip with its own source real at the matched frame rate: Wilcoxon signed-rank, two-sided, on log values for powers and ratios. Effect sizes are the median paired change and the share of pairs where the generated clip is higher.
+- Benjamini–Hochberg at 5% within each question, across its measures and combinations: Q1 has 2 measures, Q2 has 5 and Q3 has 3, each over up to 15 combinations.
+- Everything is reported, including null and negative results.
+
+## Order of work
+
+1. Commit this protocol.
+2. Download the split files and metadata (no video), build the seeded ID lists and commit them.
+3. Download the videos and process train and val only.
+4. Develop on train and val: set the thresholds, calibrations and adjustments, and run leave-one-generator-out and the controls. Code can change freely here. Changes to anything fixed in this file go under Deviations.
+5. Freeze: commit the code, thresholds, calibrations and trained models, and tag the commit `part2-frozen`.
+6. Only then process the test split, the DFD clips, the CRF 40 versions and the external set, and score them once.
+7. Write up.
+
+## Sanity check: WHOOP
+
+A 60 s webcam recording of a still face, lit from the front, while a WHOOP strap records heart rate. The pipeline's heart rate for the full minute should be within 5 BPM of WHOOP's average over the same minute. If it isn't, the pipeline is fixed before Part 2 runs. The error of single 4 s windows is reported too, since that's the clip length in Part 2. This checks that the pipeline finds a real pulse on a real camera. It says nothing about generated video, and WHOOP is a reference, not ground truth.
+
+## External check
+
+Clips from commercial generators (Sora, Veo and others) that clearly show a face, plus a few real phone videos recorded for this with the consent of everyone in them. Scored once after the freeze, with the frozen detector and the Q1–Q3 measures, and reported as the share of generated clips flagged and the share of real clips flagged. If the NFI's (2026) commercial text-to-video set can be obtained, it's added under the same rule. None of these clips touch training or tuning. The set is small and uncontrolled, so it's a demonstration, not a benchmark.
+
+## Known limitations
+
+- 4 s clips give about 15 BPM resolution, so heart-rate agreement is coarse and rhythm is exploratory.
+- Frame-rate matching keeps about half the pairs for the 16 and 24–25 fps generators.
+- A T2V clip shares a caption with its source video, not a person, so pairing controls less for T2V than for I2V.
+- Real and generated clips have different compression histories (see Compression).
+- Open generators only. Commercial models appear only in the small external check.
+
+## Data use
+
+FF++, DFD and SynthForensics are used for non-commercial research only, under their terms. No video or frame from them is committed, posted or shown on the website. Figures show aggregate statistics only.
+
+## Deviations
+
+None yet.
+
+## References
+
+- SynthForensics. NeurIPS, 2026. [huggingface.co/datasets/SynthForensics/SynthForensics](https://huggingface.co/datasets/SynthForensics/SynthForensics)
+- Harraq & Aldwairi. *Pulse or Provenance? What rPPG-Based Deepfake Detectors Learn.* arXiv:2611.13992, 2026.
+- Netherlands Forensic Institute. *Do deepfakes have a heartbeat?* Forensic Science International: Reports, 2026.
+- de Haan & Jeanne. *Robust pulse rate from chrominance-based rPPG.* IEEE TBME, 2013. (SNR definition)
+- de Haan & van Leest. *Improved motion robustness of remote-PPG by using the blood volume pulse signature.* Physiological Measurement, 2014. (RGB signature)
+- Radford et al. *Learning transferable visual models from natural language supervision.* ICML, 2021. (CLIP)
+- Dufour & Gully. *Contributing data to deepfake detection research.* Google AI Blog, 2019. (DFD)

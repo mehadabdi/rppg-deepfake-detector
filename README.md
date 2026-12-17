@@ -112,6 +112,7 @@ python evaluate.py results/features_c23_landmarks.csv --cache cache/c23_landmark
 - [x] Held-out test on new source pairs
 - [ ] Validate against a reference heart rate (smartwatch)
 - [ ] Robustness to compression (c23 vs. c40)
+- [ ] Part 2: fully generated video (SynthForensics). The [protocol](docs/part2-protocol.md) was fixed before any data was downloaded
 - [ ] Web demo
 
 ## Data and models
