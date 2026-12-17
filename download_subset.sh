@@ -1,6 +1,7 @@
 #!/bin/bash
-# Downloads N real + N Deepfakes + N NeuralTextures videos (FaceForensics++, c23 compression). Default N=100.
-# Run:  bash download_subset.sh   (or: bash download_subset.sh 50)
+# Downloads the first N real, Deepfakes and NeuralTextures videos of FaceForensics++ (c23). Default N=100.
+# Run:  bash download_subset.sh   (or: bash download_subset.sh 300)
+# Files already downloaded are skipped, so a larger N only fetches the new videos.
 set -e
 cd "$(dirname "$0")"
 source venv/bin/activate

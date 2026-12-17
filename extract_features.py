@@ -14,12 +14,13 @@ import os
 import sys
 import time
 from multiprocessing import Pool
+from typing import Optional
 
 import numpy as np
 import pandas as pd
 
 from rppg.features import video_features
-from rppg.video import REGIONS, Traces, extract_traces
+from rppg.video import Traces, extract_traces
 
 SOURCES = {
     "original": "original_sequences/youtube",
@@ -31,7 +32,6 @@ SOURCES = {
 }
 
 
-DETECT_EVERY = 3  # run the face detector on every 3rd frame; the tracker holds the box in between
 
 
 def build_manifest(data_dir: str, compression: str) -> pd.DataFrame:
@@ -77,25 +77,30 @@ def _cache_path(cache_dir: str, row) -> str:
     return os.path.join(cache_dir, f"{row['manipulation']}__{row['video']}.npz")
 
 
-def load_or_extract(row, cache_dir: str) -> Traces:
+_META = ("fps", "n_frames", "n_missed", "boxes")
+
+
+def load_or_extract(row, cache_dir: str, regions: str = "box", detect_every: int = 1,
+                    max_seconds: Optional[float] = None) -> Traces:
     path = _cache_path(cache_dir, row)
     if os.path.isfile(path):
         z = np.load(path)
-        rgb = {name: z[name] for name in list(REGIONS) + ["combined"]}
+        rgb = {name: z[name] for name in z.files if name not in _META}
         boxes = z["boxes"] if z["boxes"].size else None
         return Traces(fps=float(z["fps"]), rgb=rgb, boxes=boxes,
                       n_frames=int(z["n_frames"]), n_missed=int(z["n_missed"]))
-    traces = extract_traces(row["path"], detect_every=DETECT_EVERY)
+    traces = extract_traces(row["path"], detect_every=detect_every, regions=regions,
+                            max_seconds=max_seconds)
     np.savez_compressed(path, fps=traces.fps, n_frames=traces.n_frames, n_missed=traces.n_missed,
                         boxes=traces.boxes if traces.boxes is not None else np.empty(0), **traces.rgb)
     return traces
 
 
 def _work(args):
-    row, cache_dir, method, seconds = args
+    row, cache_dir, method, seconds, regions, detect_every = args
     start = time.time()
     try:
-        traces = load_or_extract(row, cache_dir)
+        traces = load_or_extract(row, cache_dir, regions, detect_every, seconds)
         feats = video_features(traces, method, seconds)
         feats.update(n_frames=traces.n_frames, missed_frac=traces.n_missed / max(traces.n_frames, 1),
                      error="")
@@ -111,6 +116,12 @@ def main() -> None:
     ap.add_argument("data_dir")
     ap.add_argument("--compression", default="c23", choices=["raw", "c23", "c40"])
     ap.add_argument("--method", default="pos", choices=["pos", "chrom", "green"])
+    ap.add_argument("--regions", default="landmarks", choices=["box", "landmarks"],
+                    help="box: forehead and cheeks inside a face box; landmarks: seven regions "
+                         "placed from facial landmarks, including around the mouth")
+    ap.add_argument("--detect-every", type=int, default=1,
+                    help="run the face detector every Nth frame and hold the tracked face in between "
+                         "(faster, but region positions then move in steps)")
     ap.add_argument("--seconds", type=float, default=10.0,
                     help="crop every video to its first N seconds (default 10; 0 = full length)")
     ap.add_argument("--out", help="CSV path (default: results/features_<compression>.csv)")
@@ -119,8 +130,11 @@ def main() -> None:
     ap.add_argument("--limit", type=int, help="only process the first N videos (for testing)")
     args = ap.parse_args()
 
-    out = args.out or os.path.join("results", f"features_{args.compression}.csv")
-    cache_dir = os.path.join(args.cache, args.compression)
+    tag = args.compression + ("_landmarks" if args.regions == "landmarks" else "")
+    if args.detect_every > 1:
+        tag += f"_every{args.detect_every}"
+    out = args.out or os.path.join("results", f"features_{tag}.csv")
+    cache_dir = os.path.join(args.cache, tag)
     os.makedirs(cache_dir, exist_ok=True)
     os.makedirs(os.path.dirname(out) or ".", exist_ok=True)
 
@@ -131,7 +145,8 @@ def main() -> None:
                                                  manifest["manipulation"].value_counts().items()))
 
     seconds = args.seconds or None
-    jobs = [(row, cache_dir, args.method, seconds) for row in manifest.to_dict("records")]
+    jobs = [(row, cache_dir, args.method, seconds, args.regions, args.detect_every)
+            for row in manifest.to_dict("records")]
     rows, start = [], time.time()
     with Pool(args.workers) as pool:
         for i, feats in enumerate(pool.imap_unordered(_work, jobs), 1):

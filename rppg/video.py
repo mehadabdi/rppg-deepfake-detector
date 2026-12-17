@@ -104,37 +104,38 @@ class Traces:
         return self.rgb["combined"].mean(axis=1)
 
 
-def region_means(frame: np.ndarray, box: Sequence[float]) -> Dict[str, np.ndarray]:
-    """Mean R, G, B inside each region of `box` (x, y, w, h)."""
-    x, y, w, h = (int(v) for v in box)
+def _rect_means(frame: np.ndarray, rects: Dict[str, tuple]) -> Dict[str, tuple]:
+    """Mean R, G, B and pixel count inside each (x0, y0, x1, y1) rectangle."""
     out = {}
-    for name, (fx0, fy0, fx1, fy1) in REGIONS.items():
-        patch = frame[y + int(fy0 * h):y + int(fy1 * h), x + int(fx0 * w):x + int(fx1 * w)]
+    for name, (x0, y0, x1, y1) in rects.items():
+        patch = frame[y0:y1, x0:x1]
         if patch.size == 0:
-            out[name] = np.full(3, np.nan)
+            out[name] = (np.full(3, np.nan), 0)
         else:
-            out[name] = patch.reshape(-1, 3).mean(axis=0)[::-1]  # BGR -> RGB
+            out[name] = (patch.reshape(-1, 3).mean(axis=0)[::-1], patch.shape[0] * patch.shape[1])
     return out
-
-
-def _draw(frame: np.ndarray, box: Sequence[float], text: str) -> None:
-    x, y, w, h = (int(v) for v in box)
-    cv2.rectangle(frame, (x, y), (x + w, y + h), (255, 200, 0), 1)
-    for fx0, fy0, fx1, fy1 in REGIONS.values():
-        cv2.rectangle(frame, (x + int(fx0 * w), y + int(fy0 * h)),
-                      (x + int(fx1 * w), y + int(fy1 * h)), (0, 255, 0), 2)
-    cv2.putText(frame, text, (10, 30), cv2.FONT_HERSHEY_SIMPLEX, 0.8, (0, 255, 0), 2)
 
 
 def extract_traces(source: Union[str, int], fixed_box: Optional[Sequence[int]] = None,
                    show: bool = False, max_seconds: Optional[float] = None,
-                   detect_every: int = 1) -> Traces:
+                   detect_every: int = 1, regions: str = "box") -> Traces:
     """Read a video file (or webcam index) and return per-region color traces.
+
+    regions="box" places forehead and cheek regions inside a Haar face box.
+    regions="landmarks" places seven regions from YuNet landmarks (forehead,
+    cheeks, upper lip, both sides of the mouth, chin) and adds pooled
+    "upper_face" and "lower_face" traces, pixel-weighted, for a stronger signal.
 
     For a webcam, frames are processed as they arrive (no compression step) and
     the frame rate is measured from timestamps, since cameras rarely deliver
     exactly the rate they report.
     """
+    from .landmarks import LANDMARK_REGIONS, POOLED, LandmarkTracker, region_rects
+
+    if regions not in ("box", "landmarks"):
+        raise ValueError("regions must be 'box' or 'landmarks'")
+    use_landmarks = regions == "landmarks" and fixed_box is None
+    names = list(LANDMARK_REGIONS) if use_landmarks else list(REGIONS)
     live = isinstance(source, int)
     if live and max_seconds is None:
         max_seconds = 60.0
@@ -142,9 +143,15 @@ def extract_traces(source: Union[str, int], fixed_box: Optional[Sequence[int]] =
     if not cap.isOpened():
         raise IOError(f"could not open {source!r}")
     fps = cap.get(cv2.CAP_PROP_FPS) or 30.0
-    tracker = None if fixed_box is not None else FaceTracker(detect_every=detect_every)
+    if fixed_box is not None:
+        tracker = None
+    elif use_landmarks:
+        tracker = LandmarkTracker(detect_every=detect_every)
+    else:
+        tracker = FaceTracker(detect_every=detect_every)
 
-    rows: Dict[str, list] = {name: [] for name in REGIONS}
+    rows: Dict[str, list] = {name: [] for name in names}
+    pooled_rows: Dict[str, list] = {name: [] for name in POOLED} if use_landmarks else {}
     boxes, stamps = [], []
     n_frames = n_missed = 0
     start = time.monotonic()
@@ -159,21 +166,38 @@ def extract_traces(source: Union[str, int], fixed_box: Optional[Sequence[int]] =
             n_frames += 1
 
             if tracker is not None:
-                box = tracker.update(frame)
+                state = tracker.update(frame)
                 n_missed += not tracker.detected
-                if box is None:
+                if state is None:
                     continue  # no face seen yet
-                boxes.append(box.copy())
+                box = LandmarkTracker.box(state) if use_landmarks else state
+                boxes.append(np.array(box, dtype=float))
             else:
                 box = fixed_box
 
-            for name, value in region_means(frame, box).items():
-                rows[name].append(value)
+            if use_landmarks:
+                rects = region_rects(LandmarkTracker.points(state), frame.shape)
+            else:
+                x, y, w, h = (int(v) for v in box)
+                rects = {n: (x + int(f[0] * w), y + int(f[1] * h), x + int(f[2] * w), y + int(f[3] * h))
+                         for n, f in REGIONS.items()}
+            means = _rect_means(frame, rects)
+            for name in names:
+                rows[name].append(means[name][0])
+            for pooled, out in pooled_rows.items():
+                weights = np.array([means[m][1] for m in POOLED[pooled]], dtype=float)
+                values = np.array([means[m][0] for m in POOLED[pooled]])
+                seen = weights > 0
+                out.append((values[seen] * weights[seen, None]).sum(axis=0) / weights[seen].sum()
+                           if seen.any() else np.full(3, np.nan))
             stamps.append(now)
 
             if show:
                 elapsed = now if live else n_frames / fps
-                _draw(frame, box, f"{elapsed:5.1f} s" + (f" / {max_seconds:.0f} s" if live else ""))
+                for x0, y0, x1, y1 in rects.values():
+                    cv2.rectangle(frame, (x0, y0), (x1, y1), (0, 255, 0), 2)
+                cv2.putText(frame, f"{elapsed:5.1f} s" + (f" / {max_seconds:.0f} s" if live else ""),
+                            (10, 30), cv2.FONT_HERSHEY_SIMPLEX, 0.8, (0, 255, 0), 2)
                 cv2.imshow("rPPG regions (q to stop)", frame)
                 if cv2.waitKey(1) & 0xFF == ord("q"):
                     break
@@ -187,6 +211,7 @@ def extract_traces(source: Union[str, int], fixed_box: Optional[Sequence[int]] =
     if live and len(stamps) > 1 and stamps[-1] > stamps[0]:
         fps = (len(stamps) - 1) / (stamps[-1] - stamps[0])
     rgb = {name: np.array(values, dtype=float) for name, values in rows.items()}
-    rgb["combined"] = np.nanmean(np.stack([rgb[name] for name in REGIONS]), axis=0)
+    rgb.update({name: np.array(values, dtype=float) for name, values in pooled_rows.items()})
+    rgb["combined"] = np.nanmean(np.stack([rgb[name] for name in names]), axis=0)
     return Traces(fps=fps, rgb=rgb, boxes=np.array(boxes) if boxes else None,
                   n_frames=n_frames, n_missed=n_missed)
