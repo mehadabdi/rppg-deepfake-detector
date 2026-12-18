@@ -10,8 +10,9 @@ analyses:
   its own source video at the matched frame rate (train and val pooled)
 - separation of each measure on val, with its direction taken from train, for
   the face and for the background, full-frame and frame-shuffle controls
-- detectors (face, background, format only), trained on train and scored on
-  val, both on the same generators and with each generator left out
+- detectors (face, background, format only, and the CLIP reference once
+  extract_clip.py has run), trained on train and scored on val, both on the
+  same generators and with each generator left out
 
 Q1 thresholds and the RGB signature are fitted on real train clips only.
 Nothing here reads the test split. Results go to results/part2/dev_report.json.
@@ -30,13 +31,18 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 from scipy.stats import wilcoxon
+from sklearn.impute import SimpleImputer
+from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import balanced_accuracy_score, roc_auc_score
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import StandardScaler
 
 from evaluate import benjamini_hochberg, make_model
 from make_part2_splits import CLIP_LIST, GENERATOR_FPS, HELD_OUT
 from rppg.part2 import clip_measures, rate_group
 
 RESULTS = Path("results/part2")
+CLIP_PACK = RESULTS / "clip_train_val.npz"
 SETS = ("face", "background", "frame", "shuffled")
 QUESTIONS = {"Q1": ["snr", "peak_ratio"],
              "Q2": ["rate_gap", "coherence", "amp_ratio", "harmonic", "rgb_dist"],
@@ -164,6 +170,21 @@ def separation(p: pd.DataFrame) -> list:
     return rows
 
 
+def clip_model():
+    """The CLIP reference's classifier: logistic regression with C = 1 (protocol, Q4), on
+    standardized embeddings, with the same class weighting as the other detectors."""
+    return make_pipeline(SimpleImputer(strategy="median"), StandardScaler(),
+                         LogisticRegression(C=1.0, max_iter=5000, class_weight="balanced"))
+
+
+def with_clip(p: pd.DataFrame, pack: Path = CLIP_PACK) -> tuple[pd.DataFrame, list]:
+    """The pairs table with every clip's CLIP embedding added, on the generated and the real side."""
+    with np.load(pack) as z:
+        emb = pd.DataFrame(z["embedding"], index=z["name"],
+                           columns=[f"clip_{i}" for i in range(z["embedding"].shape[1])])
+    return p.join(emb, on="name").join(emb.add_prefix("real_"), on="real_name"), list(emb.columns)
+
+
 def _xy(p: pd.DataFrame, cols: list):
     real_cols = [f"real_{c}" for c in cols]
     gen_x = p[cols].to_numpy(float)
@@ -186,16 +207,18 @@ def _bootstrap_auc(y, score, groups, n=1000, seed=0):
     return [float(np.percentile(aucs, 2.5)), float(np.percentile(aucs, 97.5))]
 
 
-def detectors(p: pd.DataFrame, sets: dict = DETECTORS, shuffles: int = 10) -> dict:
+def detectors(p: pd.DataFrame, sets: dict = DETECTORS, shuffles: int = 10, models: dict | None = None) -> dict:
     """Each feature set's detector, trained on train and scored on val: on the generators
-    it was trained on and with each generator left out, plus the shuffled-label check."""
+    it was trained on and with each generator left out, plus the shuffled-label check.
+    `models` gives a set its own classifier; the others use Part 1's model."""
     generators = sorted(g for g in p["generator"].unique() if g not in HELD_OUT)
     out = {}
     for label, cols in sets.items():
+        new_model = (models or {}).get(label, make_model)
         res = {}
         for held in [None] + generators:
             xtr, ytr, _ = _xy(p[(p["split"] == "train") & (p["generator"] != held)], cols)
-            model = make_model().fit(xtr, ytr)
+            model = new_model().fit(xtr, ytr)
             for g in ([held] if held else generators):
                 xte, yte, gte = _xy(p[(p["split"] == "val") & (p["generator"] == g)], cols)
                 score = model.predict_proba(xte)[:, 1]
@@ -208,7 +231,7 @@ def detectors(p: pd.DataFrame, sets: dict = DETECTORS, shuffles: int = 10) -> di
             xtr, ytr, _ = _xy(p[p["split"] == "train"], cols)
             xte, yte, _ = _xy(p[p["split"] == "val"], cols)
             for _ in range(shuffles):
-                aucs.append(roc_auc_score(yte, make_model().fit(xtr, rng.permutation(ytr)).predict_proba(xte)[:, 1]))
+                aucs.append(roc_auc_score(yte, new_model().fit(xtr, rng.permutation(ytr)).predict_proba(xte)[:, 1]))
             res["shuffled labels"] = {"mean_auc": float(np.mean(aucs)), "aucs": [float(a) for a in aucs]}
         out[label] = res
     return out
@@ -238,7 +261,11 @@ def main() -> None:
     report["paired"] = paired_tests(plain)
     report["paired_filtered"] = paired_tests(averaged)
     report["separation_val"] = separation(plain)
-    report["detectors"] = detectors(plain, shuffles=args.shuffles)
+    sets, models = dict(DETECTORS), {}
+    if CLIP_PACK.exists():
+        plain, sets["clip"] = with_clip(plain)
+        models["clip"] = clip_model
+    report["detectors"] = detectors(plain, sets, args.shuffles, models)
     out = RESULTS / "dev_report.json"
     out.write_text(json.dumps(report, indent=1))
     print(f"Saved {out}")

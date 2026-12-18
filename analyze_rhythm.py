@@ -11,8 +11,8 @@ then runs the protocol's Q5 analyses on train and val:
   clips re-encoded, frame types accounted for, real frames averaged instead
   of dropped
 - separation on val, with the direction taken from train
-- the rhythm and face + rhythm detectors, next to the face and format-only
-  ones, on the generators they were trained on and with each one left out
+- the rhythm and face + rhythm detectors, next to the face, format-only and
+  CLIP ones, on the generators they were trained on and with each one left out
 - exploratory: the 24-frame rhythm, the average shape of the beat, and how
   often the files' frame types follow the decoder's groups
 
@@ -203,8 +203,12 @@ def main() -> None:
             "face + rhythm": analyze_part2.DETECTORS["face"] + PRIMARY,
             "face": analyze_part2.DETECTORS["face"],
             "format": analyze_part2.FORMAT}
+    models = {}
+    if analyze_part2.CLIP_PACK.exists():
+        face, sets["clip"] = analyze_part2.with_clip(face)
+        models["clip"] = analyze_part2.clip_model
     report["n_pairs_detectors"] = int(len(face))
-    report["detectors"] = analyze_part2.detectors(face, sets, args.shuffles)
+    report["detectors"] = analyze_part2.detectors(face, sets, args.shuffles, models)
 
     out = RESULTS / "rhythm_dev_report.json"
     out.write_text(json.dumps(report, indent=1))

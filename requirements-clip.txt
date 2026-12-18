@@ -1,0 +1,5 @@
+# The CLIP reference (protocol, Q4) only: extract_clip.py and 12_extract_clip_dev.command.
+# Pinned to the last versions that still support Python 3.9.
+torch==2.8.0
+torchvision==0.23.0
+open_clip_torch==4.3.0
