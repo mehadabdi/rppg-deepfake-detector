@@ -6,3 +6,4 @@ pandas
 scikit-learn
 tqdm
 huggingface_hub
+imageio-ffmpeg
