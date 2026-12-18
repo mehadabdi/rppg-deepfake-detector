@@ -7,7 +7,8 @@ results/part2/measures_dev.csv), then development versions of the protocol's
 analyses:
 
 - Q1-Q3 paired comparisons per generator and mode: each generated clip against
-  its own source video at the matched frame rate (train and val pooled)
+  its own source video at the matched frame rate (train and val pooled), also
+  with real frames averaged and with each measure adjusted for face size
 - separation of each measure on val, with its direction taken from train, for
   the face and for the background, full-frame and frame-shuffle controls
 - detectors (face, background, format only, and the CLIP reference once
@@ -113,6 +114,26 @@ def add_q1_and_signature(gen: pd.DataFrame, real: pd.DataFrame) -> dict:
     return {"q1_thresholds_db": thresholds, "rgb_signature_mean": mean.tolist(), "rgb_signature_n": len(ref)}
 
 
+def face_size_fits(real: pd.DataFrame, columns: list) -> dict:
+    """Slope of each measure on log face size, fitted on plain real train clips only."""
+    fit = real[(real["split"] == "train") & ~real["average"]]
+    size = np.log(fit["face_pixels"])
+    slopes = {}
+    for col in columns:
+        ok = np.isfinite(fit[col]) & np.isfinite(size)
+        if ok.sum() >= 30:
+            slopes[col] = float(np.polyfit(size[ok], fit.loc[ok, col], 1)[0])
+    return slopes
+
+
+def size_adjusted(df: pd.DataFrame, slopes: dict) -> pd.DataFrame:
+    """Each measure minus its face-size trend. Only differences between clips are used, so no centering."""
+    out = df.copy()
+    for col, slope in slopes.items():
+        out[col] = df[col] - slope * np.log(df["face_pixels"])
+    return out
+
+
 def pairs(gen: pd.DataFrame, real: pd.DataFrame, average: bool = False) -> pd.DataFrame:
     r = real[real["average"] == average].set_index(["source", "step"])
     if average:  # step 1 has no averaged version: the plain trace is the same thing
@@ -195,7 +216,7 @@ def _xy(p: pd.DataFrame, cols: list):
     return x, y, groups
 
 
-def _bootstrap_auc(y, score, groups, n=1000, seed=0):
+def _bootstrap_auc(y, score, groups, n=2000, seed=0):
     rng = np.random.default_rng(seed)
     ids = np.unique(groups)
     index = {g: np.flatnonzero(groups == g) for g in ids}
@@ -260,6 +281,9 @@ def main() -> None:
     report["q1_pass_rates_val"] = pass_rates(gen, real)
     report["paired"] = paired_tests(plain)
     report["paired_filtered"] = paired_tests(averaged)
+    slopes = face_size_fits(real, [f"face_{name}" for name in sum(QUESTIONS.values(), [])])
+    report["face_size_slopes"] = slopes
+    report["paired_face_size"] = paired_tests(pairs(size_adjusted(gen, slopes), size_adjusted(real, slopes)))
     report["separation_val"] = separation(plain)
     sets, models = dict(DETECTORS), {}
     if CLIP_PACK.exists():

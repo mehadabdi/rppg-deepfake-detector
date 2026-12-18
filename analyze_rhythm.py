@@ -9,7 +9,7 @@ then runs the protocol's Q5 analyses on train and val:
 - paired comparisons of the four rhythm measures for each generator and mode,
   for the clips as they are and under each control: frames shuffled, both
   clips re-encoded, frame types accounted for, real frames averaged instead
-  of dropped
+  of dropped, and each measure adjusted for face size
 - separation on val, with the direction taken from train
 - the rhythm and face + rhythm detectors, next to the face, format-only and
   CLIP ones, on the generators they were trained on and with each one left out
@@ -161,9 +161,23 @@ def beat_shape(p: pd.DataFrame, clips: dict, period: int = 4) -> dict:
     return out
 
 
-def with_face_measures(p: pd.DataFrame, workers: int) -> pd.DataFrame:
+def face_size_tests(p: pd.DataFrame, sizes: pd.Series, measures: list) -> tuple[dict, list]:
+    """The main paired comparison with each log measure's face-size trend removed, the slope
+    fitted on plain real train clips (protocol, More checks). Clips without a face are left out."""
+    q = p.assign(size=np.log(p["name"].map(sizes)), real_size=np.log(p["real_name"].map(sizes)))
+    fit = q[q["split"] == "train"].drop_duplicates("real_name")
+    slopes = {}
+    for m in measures:
+        y, x = np.log(fit[f"real_{m}"]), fit["real_size"]
+        ok = np.isfinite(y) & np.isfinite(x)
+        slopes[m] = float(np.polyfit(x[ok], y[ok], 1)[0])
+        q[m] = q[m] * np.exp(-slopes[m] * q["size"])
+        q[f"real_{m}"] = q[f"real_{m}"] * np.exp(-slopes[m] * q["real_size"])
+    return slopes, paired_tests(q, "", "real_", measures)
+
+
+def with_face_measures(p: pd.DataFrame, measures: pd.DataFrame) -> pd.DataFrame:
     """The Q1-Q3 pairs table of analyze_part2, with the rhythm measures added on both sides."""
-    measures = analyze_part2.load_measures(Path("cache/part2"), RESULTS / "measures_dev.csv", workers)
     gen, real = analyze_part2.tables(measures)
     analyze_part2.add_q1_and_signature(gen, real)
     face = analyze_part2.pairs(gen, real)
@@ -198,7 +212,11 @@ def main() -> None:
         "informative_share": {g: float(d["adjusted_sharp4"].notna().mean()) for g, d in p.groupby("generator")},
     }
 
-    face = with_face_measures(p, args.workers)
+    measures = analyze_part2.load_measures(Path("cache/part2"), RESULTS / "measures_dev.csv", args.workers)
+    slopes, sized = face_size_tests(p, measures.set_index("name")["face_pixels"], PRIMARY)
+    report["face_size_slopes"], report["paired_face_size"] = slopes, sized
+
+    face = with_face_measures(p, measures)
     sets = {"rhythm": PRIMARY,
             "face + rhythm": analyze_part2.DETECTORS["face"] + PRIMARY,
             "face": analyze_part2.DETECTORS["face"],
