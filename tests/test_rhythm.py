@@ -4,7 +4,8 @@ import subprocess
 import numpy as np
 import pytest
 
-from rppg.rhythm import Reencoder, WIDTH, frame_types, gray, measure, rhythm_score, scores, series
+from rppg.rhythm import (Reencoder, WIDTH, adjusted_score, codec_classes, frame_types, gray, measure,
+                         rhythm_score, scores, series)
 
 try:
     from imageio_ffmpeg import get_ffmpeg_exe
@@ -37,6 +38,29 @@ def test_rhythm_score_needs_two_cycles_and_a_positive_mean():
 
 def test_scores_are_named_like_the_protocol():
     assert list(scores(np.ones(96), np.ones(95))) == ["sharp4", "change4", "sharp8", "change8", "sharp24", "change24"]
+
+
+def test_codec_classes_name_each_b_frame_by_its_place_in_the_run():
+    assert codec_classes("IBBBPBBPBPP") == ["I", "B3.1", "B3.2", "B3.3", "P", "B2.1", "B2.2", "P", "B1.1", "P", "P"]
+
+
+def test_adjusted_score_removes_a_beat_that_frame_types_explain():
+    types = "I" + "BBBP" * 5 + "BP" + "BBBP" * 5 + "BP" + "BBBP" * 4   # the pattern shifts twice
+    classes = codec_classes(types)
+    codec = np.array([1.2 if c in "IP" else 1.0 for c in classes])
+    beat = np.where(np.arange(len(classes)) % 4 == 1, 1.08, 1.0)
+    assert adjusted_score(codec, [classes], 4) == pytest.approx(0.0, abs=1e-9)
+    assert adjusted_score(codec * beat, [classes], 4) == pytest.approx(np.log(1.08), rel=0.15)
+
+
+def test_adjusted_score_is_undefined_when_frame_types_fix_the_position():
+    classes = codec_classes("I" + "BBBP" * 10)   # every cycle the same: position and type can't be told apart
+    assert np.isnan(adjusted_score(np.ones(41), [classes], 4))
+
+
+def test_adjusted_score_needs_two_cycles_and_positive_values():
+    assert np.isnan(adjusted_score(np.ones(7), [list("PBPBPBP")], 4))
+    assert np.isnan(adjusted_score(np.r_[np.ones(7), 0.0], [list("PBBPBPBB")], 4))
 
 
 def test_gray_is_320_wide_and_keeps_the_aspect_ratio():

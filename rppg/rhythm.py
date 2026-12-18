@@ -23,7 +23,7 @@ import re
 import subprocess
 import tempfile
 from pathlib import Path
-from typing import Dict, Optional, Tuple
+from typing import Dict, List, Optional, Sequence, Tuple
 
 import cv2
 import numpy as np
@@ -74,6 +74,56 @@ def scores(sharpness: np.ndarray, change: np.ndarray,
     """Rhythm scores named as in the protocol: sharp4, change4, sharp8, ..."""
     return {f"{name}{period}": rhythm_score(x, period)
             for period in periods for name, x in (("sharp", sharpness), ("change", change))}
+
+
+def codec_classes(types: str) -> List[str]:
+    """Each frame's H.264 class: I, P, or B with its place in its run of B-frames.
+
+    "B3.2" is the middle of a run of three. x264 codes the B-frames of a run at
+    different quantizers (the middle one is a reference for the other two), so
+    a B-frame's place matters as much as its type.
+    """
+    classes, i = [], 0
+    while i < len(types):
+        j = i
+        while j < len(types) and types[j] == "B":
+            j += 1
+        if j == i:
+            classes.append(types[i])
+            i += 1
+        else:
+            classes += [f"B{j - i}.{k}" for k in range(1, j - i + 1)]
+            i = j
+    return classes
+
+
+def adjusted_score(x: np.ndarray, labels: Sequence[Sequence[str]], period: int) -> float:
+    """Rhythm left once frame types are accounted for.
+
+    Over whole cycles, log x is regressed on dummy-coded frame classes (one
+    sequence of labels per frame for each set in `labels`) and the residuals are
+    folded at `period`. The score is the gap between the highest and lowest
+    position average, in log units. NaN with fewer than two cycles, a value that
+    isn't positive, or classes that fix each frame's position in the cycle, as a
+    pattern repeating exactly every `period` frames does: such a clip can't tell
+    the two apart.
+    """
+    cycles = len(x) // period
+    x = np.asarray(x[:cycles * period], dtype=float)
+    if cycles < 2 or not (x > 0).all():
+        return float("nan")
+    y = np.log(x)
+    columns = [np.ones(len(y))]
+    for frame_labels in labels:
+        frame_labels = np.asarray(frame_labels[:len(y)])
+        columns += [(frame_labels == value).astype(float) for value in np.unique(frame_labels)[1:]]
+    design = np.column_stack(columns)
+    position = np.arange(len(y)) % period
+    with_position = np.column_stack([design] + [(position == k).astype(float) for k in range(1, period)])
+    if np.linalg.matrix_rank(with_position) == np.linalg.matrix_rank(design):
+        return float("nan")
+    residual = y - design @ np.linalg.lstsq(design, y, rcond=None)[0]
+    return float(np.ptp(residual.reshape(cycles, period).mean(axis=0)))
 
 
 def frame_types(ffmpeg: str, path: str, n: int) -> str:

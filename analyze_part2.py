@@ -44,6 +44,9 @@ QUESTIONS = {"Q1": ["snr", "peak_ratio"],
 DETECTOR = ["snr", "peak_ratio", "rate_gap", "coherence", "amp_ratio", "harmonic", "rgb_dist",
             "flicker_r", "flicker_g", "flicker_b", "flicker_ratio"]
 FORMAT = ["width", "height", "face_pixels", "brightness", "motion"]
+DETECTORS = {"face": [f"face_{c}" for c in DETECTOR],
+             "background": [f"background_{c}" for c in DETECTOR],
+             "format": FORMAT}
 Q1_PERCENTILE = 10
 
 
@@ -183,10 +186,9 @@ def _bootstrap_auc(y, score, groups, n=1000, seed=0):
     return [float(np.percentile(aucs, 2.5)), float(np.percentile(aucs, 97.5))]
 
 
-def detectors(p: pd.DataFrame, shuffles: int = 10) -> dict:
-    sets = {"face": [f"face_{c}" for c in DETECTOR],
-            "background": [f"background_{c}" for c in DETECTOR],
-            "format": FORMAT}
+def detectors(p: pd.DataFrame, sets: dict = DETECTORS, shuffles: int = 10) -> dict:
+    """Each feature set's detector, trained on train and scored on val: on the generators
+    it was trained on and with each generator left out, plus the shuffled-label check."""
     generators = sorted(g for g in p["generator"].unique() if g not in HELD_OUT)
     out = {}
     for label, cols in sets.items():
@@ -201,7 +203,7 @@ def detectors(p: pd.DataFrame, shuffles: int = 10) -> dict:
                 res[key] = {"auc": float(roc_auc_score(yte, score)), "auc_95": _bootstrap_auc(yte, score, gte),
                             "balanced_accuracy": float(balanced_accuracy_score(yte, score >= 0.5)),
                             "n_generated": int(yte.sum()), "n_real": int((1 - yte).sum())}
-        if label == "face" and shuffles:
+        if shuffles:
             rng, aucs = np.random.default_rng(0), []
             xtr, ytr, _ = _xy(p[p["split"] == "train"], cols)
             xte, yte, _ = _xy(p[p["split"] == "val"], cols)
@@ -236,7 +238,7 @@ def main() -> None:
     report["paired"] = paired_tests(plain)
     report["paired_filtered"] = paired_tests(averaged)
     report["separation_val"] = separation(plain)
-    report["detectors"] = detectors(plain, args.shuffles)
+    report["detectors"] = detectors(plain, shuffles=args.shuffles)
     out = RESULTS / "dev_report.json"
     out.write_text(json.dumps(report, indent=1))
     print(f"Saved {out}")
