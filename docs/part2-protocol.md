@@ -6,12 +6,13 @@ Fixed on 17 December 2026, before any SynthForensics video was downloaded. Only 
 
 Part 1 found two effects in FaceForensics++ fakes, each measured against the same face's forehead: a weaker cheek pulse after NeuralTextures, and extra cheek color noise after Deepfakes. Both methods edit a real video, so the rest of the face keeps the real person's pulse. Text-to-video (T2V) and image-to-video (I2V) models generate every frame. There's no source video to inherit a pulse from and no untouched region to compare against.
 
-Earlier work points both ways. The NFI (2026) found rPPG informative for fully generated videos. Harraq & Aldwairi (2026) found that on talking-face and reenactment fakes, rPPG-style detectors score almost perfectly from the background and the full frame as well as from the face, and better from the 4–12 Hz band than from the pulse band. A single accuracy number can't tell a pulse apart from these other signals, so Part 2 asks four separate questions:
+Earlier work points both ways. The NFI (2026) found rPPG informative for fully generated videos. Harraq & Aldwairi (2026) found that on talking-face and reenactment fakes, rPPG-style detectors score almost perfectly from the background and the full frame as well as from the face, and better from the 4–12 Hz band than from the pulse band. A single accuracy number can't tell a pulse apart from these other signals, so Part 2 asks separate questions:
 
 1. **Pulse detectability.** Is there a pulse-like signal on generated faces?
 2. **Physiological consistency.** When there is one, does it behave like blood flow?
 3. **Temporal artifacts.** Is there extra color flicker above the pulse band?
 4. **Generalization.** Does a detector built from these measurements work on generators it never saw, and does it beat baselines that don't look for a pulse at all?
+5. **Decoder rhythm** (added 18 December 2026). Does the video carry the fixed beat of a generator's decoder?
 
 ## Data
 
@@ -101,6 +102,29 @@ AUC is computed per combination (generated clips against real clips matched to t
 
 **Reading the result.** A held-out AUC close to the leave-one-out AUC means the cues carry over to new generators. A large drop means the detector learned traits of particular generators. If the CLIP or format-only baseline matches the face detector on the held-out generators, or the background detector matches it anywhere, the write-up says so plainly.
 
+## Q5. Decoder rhythm
+
+*Added on 18 December 2026, after the first development results and before any test clip was processed (see Deviations).*
+
+Most open video generators decode video in groups of frames. A causal video VAE decodes the first frame on its own and then a fixed number of frames per latent step, and decoding quality differs with position in the group. The frame counts in the metadata fit this: 81 = 1 + 4 × 20 (Wan2.1, Self-Forcing), 97 = 1 + 4 × 24 (SkyReels-V2) and 49 = 1 + 4 × 12 (CogVideoX). LTX-2.3 decodes in groups of 8, and MAGI-1 also generates in 24-frame chunks. That leaves a fixed beat in sharpness and motion that camera footage doesn't have (VAE Rhythm, 2026; The Rhythm of Generated Video, 2026). The idea comes from those papers. What's new here is testing it on face video under this protocol's frame-rate matching, format baseline and held-out generators.
+
+**Measures.** For each frame of the first 4.0 s, using the whole frame in gray, resized to 320 px wide with area interpolation:
+
+- *sharpness*: the variance of the 3×3 Laplacian
+- *change*: the mean absolute difference from the previous frame
+
+A *rhythm score* at period P splits the series into whole cycles of P frames from the first frame, averages each position across the cycles, and divides the gap between the highest and lowest position average by the series mean. The four primary measures are sharpness and change at P = 4 and P = 8. Exploratory: P = 24 (MAGI-1's one-second chunks; only four cycles fit in 4 s).
+
+**Comparisons.** As for Q1–Q3: each generated clip against its own source real at the matched frame rate, paired tests with Benjamini–Hochberg within Q5, and separation on val with the direction taken from train.
+
+**Controls.** Frame shuffle, real vs real, shuffled labels, filtered decimation and the CRF 40 rerun apply as they do to Q1–Q3. One more is specific to Q5:
+
+- **Identical re-encoding.** Codecs add periodic structure of their own, such as H.264's pattern of frame types. Both clips of every pair are decoded and re-encoded with the same command (ffmpeg, libx264, CRF 23, preset medium, yuv420p, other settings at their defaults), and Q5 is repeated. If the separation disappears, it came from the encoding, not from the generator.
+
+**Detectors.** Two more, trained and scored exactly as in Q4: *rhythm* (the four Q5 measures) and *face + rhythm* (the face detector's measures plus the four Q5 measures). LTX-2.3, which is held out, decodes in groups of 8, while the development generators with known decoders use groups of 4. So the held-out score shows whether a detector learned the idea of a beat or just one particular beat.
+
+**Reading the result.** The beat counts as a trace of the generator only if it separates generated from real clips at the matched frame rate, disappears when frames are shuffled, and survives identical re-encoding. If it fails the last of these, the write-up calls it an encoding difference between the datasets.
+
 ## Controls
 
 Every Q1–Q3 measure is also computed on the control inputs below, through exactly the same extraction and scoring. For each measure, *separation* is its single-feature AUC between generated and real clips, with the direction taken from train data and frozen.
@@ -121,7 +145,7 @@ More checks:
 
 - The unit is the source video (for DFD, the actor). Intervals are 95% bootstrap intervals over source videos, 2,000 resamples.
 - Paired tests compare each generated clip with its own source real at the matched frame rate: Wilcoxon signed-rank, two-sided, on log values for powers and ratios. Effect sizes are the median paired change and the share of pairs where the generated clip is higher.
-- Benjamini–Hochberg at 5% within each question, across its measures and combinations: Q1 has 2 measures, Q2 has 5 and Q3 has 3, each over up to 15 combinations.
+- Benjamini–Hochberg at 5% within each question, across its measures and combinations: Q1 has 2 measures, Q2 has 5, Q3 has 3 and Q5 has 4, each over up to 15 combinations.
 - Everything is reported, including null and negative results.
 
 ## Order of work
@@ -149,6 +173,7 @@ Clips from commercial generators (Sora, Veo and others) that clearly show a face
 - A T2V clip shares a caption with its source video, not a person, so pairing controls less for T2V than for I2V.
 - Real and generated clips have different compression histories (see Compression).
 - Open generators only. Commercial models appear only in the small external check.
+- The decoder rhythm can be erased by the re-encoding that social platforms apply, and the decoders of commercial models are unknown. Beyond the CRF 40 check and the external set, Q5 says nothing about such videos.
 
 ## Data use
 
@@ -157,6 +182,7 @@ FF++, DFD and SynthForensics are used for non-commercial research only, under th
 ## Deviations
 
 - **17 December 2026, before any data was downloaded.** Changed after an outside review: a table of each generator's frame rate and usable bands; a filtered version of every frame-rate-matched comparison, with frames averaged before they're dropped; a softer WHOOP rule (find the cause of a miss, never tune to one recording, required before the freeze rather than before development); and reporting of the pairs dropped by frame-rate matching, with results on all clips next to the paired results.
+- **18 December 2026, after the first development results, before any test clip was processed.** Added Q5 (decoder rhythm) with its measures, controls and two detectors. Reason: on development data, the pulse measures don't find a heartbeat in these 4-second clips, real or generated. On real faces the pulse is no stronger than in the background corners, and forehead and cheeks agree on the heart rate no more often than two background corners do. The idea comes from two November 2026 papers and from looking at development data: a 4-frame rhythm in frame brightness in the existing traces, and in sharpness and frame-to-frame change on 44 train and val clips. So Q5's development results are not independent of this decision. The test split is still unprocessed, so its results will be.
 
 ## References
 
@@ -166,4 +192,6 @@ FF++, DFD and SynthForensics are used for non-commercial research only, under th
 - de Haan & Jeanne. *Robust pulse rate from chrominance-based rPPG.* IEEE TBME, 2013. (SNR definition)
 - de Haan & van Leest. *Improved motion robustness of remote-PPG by using the blood volume pulse signature.* Physiological Measurement, 2014. (RGB signature)
 - Radford et al. *Learning transferable visual models from natural language supervision.* ICML, 2021. (CLIP)
+- *VAE Rhythm: Temporal Decoding Traces for AI-Generated Video Detection.* arXiv:2611.21114, 2026.
+- *The Rhythm of Generated Video: Latent Chunking Leaves Periodic Traces in Compressed Bitstreams.* arXiv:2611.22996, 2026.
 - Dufour & Gully. *Contributing data to deepfake detection research.* Google AI Blog, 2019. (DFD)
