@@ -5,3 +5,4 @@ matplotlib
 pandas
 scikit-learn
 tqdm
+huggingface_hub
