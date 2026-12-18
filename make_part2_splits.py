@@ -111,6 +111,10 @@ def build_clip_list() -> list[dict]:
             if name != "dfd":
                 combos = [c for c in combos if c[1] not in HELD_OUT]
             picked = assign(sources, fps, combos, COMBOS_PER_SOURCE[name], rng)
+            unmatched = sorted(s for s, chosen in picked.items() if not chosen)
+            if unmatched:
+                print(f"{name}: no frame-rate match for {len(unmatched)} real videos: "
+                      + ", ".join(f"{s} ({fps[s]:g} fps)" for s in unmatched))
         for source in sorted(picked):
             for mode, generator in picked[source]:
                 rows.append({"split": name, "source": source, "mode": mode, "generator": generator,
