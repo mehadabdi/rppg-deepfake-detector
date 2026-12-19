@@ -22,3 +22,7 @@ __pycache__/
 
 # trace cache from extract_features.py
 cache/
+
+# dry runs of the Part 2 freeze (the real freeze is committed)
+frozen/part2_dry_run.json
+models/part2_dry_run/

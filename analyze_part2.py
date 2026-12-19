@@ -51,8 +51,10 @@ QUESTIONS = {"Q1": ["snr", "peak_ratio"],
 DETECTOR = ["snr", "peak_ratio", "rate_gap", "coherence", "amp_ratio", "harmonic", "rgb_dist",
             "flicker_r", "flicker_g", "flicker_b", "flicker_ratio"]
 FORMAT = ["width", "height", "face_pixels", "brightness", "motion"]
+WITHOUT_PARTS = [c for c in DETECTOR if c not in ("rate_gap", "coherence", "amp_ratio", "flicker_ratio")]
 DETECTORS = {"face": [f"face_{c}" for c in DETECTOR],
-             "background": [f"background_{c}" for c in DETECTOR],
+             # the background patches and the full frame, which has no parts to compare
+             "background": [f"background_{c}" for c in DETECTOR] + [f"frame_{c}" for c in WITHOUT_PARTS],
              "format": FORMAT}
 Q1_PERCENTILE = 10
 
@@ -67,10 +69,12 @@ def _measure(job):
             return {"name": name, "error": f"{type(err).__name__}: {err}"}
 
 
-def load_measures(cache: Path, out: Path, workers: int) -> pd.DataFrame:
+def load_measures(cache: Path, out: Path, workers: int, names: set | None = None) -> pd.DataFrame:
+    """Measures of every cached clip (or only those in `names`), saved to `out` and read back from it."""
     if out.exists():
         return pd.read_csv(out)
-    jobs = [(str(p), p.stem) for kind in ("generated", "real") for p in sorted((cache / kind).glob("*.npz"))]
+    jobs = [(str(p), p.stem) for kind in ("generated", "real") for p in sorted((cache / kind).glob("*.npz"))
+            if names is None or p.stem in names]
     with Pool(workers) as pool:
         rows = pool.map(_measure, jobs, chunksize=16)
     df = pd.DataFrame(rows)
