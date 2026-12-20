@@ -6,7 +6,12 @@ set -e
 cd "$(dirname "$0")"
 source venv/bin/activate
 python -c "import tqdm" 2>/dev/null || pip install -q tqdm   # needed by the FaceForensics download script
-[ -f download.py ] || curl -fL -o download.py http://kaldir.vc.in.tum.de/faceforensics_download_v4.py
+if [ ! -f download.py ]; then
+  echo "FaceForensics++ needs its own download script, which its authors email you once your access request"
+  echo "is approved (the form is linked from https://github.com/ondyari/FaceForensics)."
+  echo "Save that script here as download.py, then run this again."
+  exit 1
+fi
 N=${1:-100}
 echo ""
 echo "FaceForensics++ terms of use: non-commercial research and education only, no redistribution."
