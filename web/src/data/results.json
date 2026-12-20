@@ -1,0 +1,617 @@
+{
+ "part1": [
+  {
+   "comparison": "Real vs Deepfakes",
+   "auc": 0.93,
+   "auc_95": [
+    0.91,
+    0.95
+   ],
+   "balanced_accuracy": 0.85
+  },
+  {
+   "comparison": "Real vs NeuralTextures",
+   "auc": 0.84,
+   "auc_95": [
+    0.81,
+    0.87
+   ],
+   "balanced_accuracy": 0.78
+  },
+  {
+   "comparison": "Real vs both",
+   "auc": 0.84,
+   "auc_95": [
+    0.82,
+    0.87
+   ],
+   "balanced_accuracy": 0.76
+  }
+ ],
+ "part2": {
+  "frozen": "2026-12-18 23:59:10 EST",
+  "scored": "2026-12-19 02:32:08 EST",
+  "sets": {
+   "development": {
+    "pairs": 928,
+    "real_clips": 281
+   },
+   "held_out": {
+    "pairs": 300,
+    "real_clips": 75
+   },
+   "dfd": {
+    "pairs": 600,
+    "real_clips": 198
+   }
+  },
+  "q1_pass_real": [
+   0.886,
+   0.893,
+   0.924
+  ],
+  "detectors": [
+   {
+    "key": "face",
+    "label": "Face",
+    "development": {
+     "auc": 0.635,
+     "auc_95": [
+      0.6,
+      0.673
+     ],
+     "balanced_accuracy": 0.546
+    },
+    "held_out": {
+     "auc": 0.489,
+     "auc_95": [
+      0.429,
+      0.548
+     ],
+     "balanced_accuracy": 0.462
+    },
+    "dfd": {
+     "auc": 0.522,
+     "auc_95": [
+      0.48,
+      0.562
+     ],
+     "balanced_accuracy": 0.498
+    },
+    "dfd_reals_flagged": {
+     "share": 0.854,
+     "share_95": [
+      0.797,
+      0.907
+     ],
+     "n": 198
+    },
+    "crf40": {
+     "development": 0.692,
+     "held_out": 0.592
+    }
+   },
+   {
+    "key": "background",
+    "label": "Background",
+    "development": {
+     "auc": 0.651,
+     "auc_95": [
+      0.61,
+      0.696
+     ],
+     "balanced_accuracy": 0.587
+    },
+    "held_out": {
+     "auc": 0.4,
+     "auc_95": [
+      0.335,
+      0.467
+     ],
+     "balanced_accuracy": 0.458
+    },
+    "dfd": {
+     "auc": 0.57,
+     "auc_95": [
+      0.531,
+      0.607
+     ],
+     "balanced_accuracy": 0.543
+    },
+    "dfd_reals_flagged": {
+     "share": 0.727,
+     "share_95": [
+      0.66,
+      0.784
+     ],
+     "n": 198
+    },
+    "crf40": {
+     "development": 0.633,
+     "held_out": 0.4
+    }
+   },
+   {
+    "key": "format",
+    "label": "Format only",
+    "development": {
+     "auc": 0.939,
+     "auc_95": [
+      0.919,
+      0.955
+     ],
+     "balanced_accuracy": 0.921
+    },
+    "held_out": {
+     "auc": 0.261,
+     "auc_95": [
+      0.208,
+      0.312
+     ],
+     "balanced_accuracy": 0.597
+    },
+    "dfd": {
+     "auc": 0.83,
+     "auc_95": [
+      0.802,
+      0.858
+     ],
+     "balanced_accuracy": 0.788
+    },
+    "dfd_reals_flagged": {
+     "share": 0.116,
+     "share_95": [
+      0.066,
+      0.166
+     ],
+     "n": 198
+    },
+    "crf40": {
+     "development": 0.938,
+     "held_out": 0.261
+    }
+   },
+   {
+    "key": "clip",
+    "label": "CLIP",
+    "development": {
+     "auc": 0.987,
+     "auc_95": [
+      0.979,
+      0.992
+     ],
+     "balanced_accuracy": 0.94
+    },
+    "held_out": {
+     "auc": 0.953,
+     "auc_95": [
+      0.932,
+      0.971
+     ],
+     "balanced_accuracy": 0.888
+    },
+    "dfd": {
+     "auc": 0.754,
+     "auc_95": [
+      0.706,
+      0.797
+     ],
+     "balanced_accuracy": 0.582
+    },
+    "dfd_reals_flagged": {
+     "share": 0.798,
+     "share_95": [
+      0.698,
+      0.884
+     ],
+     "n": 198
+    },
+    "crf40": {
+     "development": 0.897,
+     "held_out": 0.478
+    }
+   },
+   {
+    "key": "rhythm",
+    "label": "Rhythm",
+    "development": {
+     "auc": 0.79,
+     "auc_95": [
+      0.75,
+      0.825
+     ],
+     "balanced_accuracy": 0.713
+    },
+    "held_out": {
+     "auc": 0.642,
+     "auc_95": [
+      0.566,
+      0.716
+     ],
+     "balanced_accuracy": 0.605
+    },
+    "dfd": {
+     "auc": 0.815,
+     "auc_95": [
+      0.785,
+      0.844
+     ],
+     "balanced_accuracy": 0.713
+    },
+    "dfd_reals_flagged": {
+     "share": 0.333,
+     "share_95": [
+      0.256,
+      0.412
+     ],
+     "n": 198
+    },
+    "crf40": {
+     "development": 0.77,
+     "held_out": 0.717
+    }
+   },
+   {
+    "key": "face + rhythm",
+    "label": "Face + rhythm",
+    "development": {
+     "auc": 0.821,
+     "auc_95": [
+      0.787,
+      0.851
+     ],
+     "balanced_accuracy": 0.723
+    },
+    "held_out": {
+     "auc": 0.647,
+     "auc_95": [
+      0.578,
+      0.716
+     ],
+     "balanced_accuracy": 0.607
+    },
+    "dfd": {
+     "auc": 0.742,
+     "auc_95": [
+      0.705,
+      0.778
+     ],
+     "balanced_accuracy": 0.598
+    },
+    "dfd_reals_flagged": {
+     "share": 0.621,
+     "share_95": [
+      0.561,
+      0.689
+     ],
+     "n": 198
+    },
+    "crf40": {
+     "development": 0.816,
+     "held_out": 0.73
+    }
+   }
+  ],
+  "generators": [
+   {
+    "name": "CogVideoX",
+    "mode": "I2V",
+    "held_out": false,
+    "beat": "d",
+    "beat_crf40": "d",
+    "rhythm_auc": 0.694,
+    "rhythm_auc_95": [
+     0.63,
+     0.75
+    ],
+    "q1_pass_generated": 0.886
+   },
+   {
+    "name": "CogVideoX",
+    "mode": "T2V",
+    "held_out": false,
+    "beat": "pass",
+    "beat_crf40": "d",
+    "rhythm_auc": 0.704,
+    "rhythm_auc_95": [
+     0.639,
+     0.764
+    ],
+    "q1_pass_generated": 0.861
+   },
+   {
+    "name": "Wan2.1",
+    "mode": "I2V",
+    "held_out": false,
+    "beat": "d",
+    "beat_crf40": "d",
+    "rhythm_auc": 0.757,
+    "rhythm_auc_95": [
+     0.669,
+     0.841
+    ],
+    "q1_pass_generated": 0.893
+   },
+   {
+    "name": "Wan2.1",
+    "mode": "T2V",
+    "held_out": false,
+    "beat": "d",
+    "beat_crf40": "b",
+    "rhythm_auc": 0.812,
+    "rhythm_auc_95": [
+     0.742,
+     0.882
+    ],
+    "q1_pass_generated": 0.891
+   },
+   {
+    "name": "SkyReels-V2",
+    "mode": "I2V",
+    "held_out": false,
+    "beat": "d",
+    "beat_crf40": "d",
+    "rhythm_auc": 0.708,
+    "rhythm_auc_95": [
+     0.627,
+     0.784
+    ],
+    "q1_pass_generated": 0.886
+   },
+   {
+    "name": "SkyReels-V2",
+    "mode": "T2V",
+    "held_out": false,
+    "beat": "pass",
+    "beat_crf40": "b",
+    "rhythm_auc": 0.81,
+    "rhythm_auc_95": [
+     0.743,
+     0.873
+    ],
+    "q1_pass_generated": 0.891
+   },
+   {
+    "name": "MAGI-1",
+    "mode": "I2V",
+    "held_out": false,
+    "beat": "pass",
+    "beat_crf40": "pass",
+    "rhythm_auc": 0.801,
+    "rhythm_auc_95": [
+     0.719,
+     0.868
+    ],
+    "q1_pass_generated": 0.907
+   },
+   {
+    "name": "MAGI-1",
+    "mode": "T2V",
+    "held_out": false,
+    "beat": "pass",
+    "beat_crf40": "pass",
+    "rhythm_auc": 0.864,
+    "rhythm_auc_95": [
+     0.807,
+     0.915
+    ],
+    "q1_pass_generated": 0.857
+   },
+   {
+    "name": "Helios",
+    "mode": "I2V",
+    "held_out": false,
+    "beat": "pass",
+    "beat_crf40": "d",
+    "rhythm_auc": 0.741,
+    "rhythm_auc_95": [
+     0.671,
+     0.811
+    ],
+    "q1_pass_generated": 0.921
+   },
+   {
+    "name": "Helios",
+    "mode": "T2V",
+    "held_out": false,
+    "beat": "d",
+    "beat_crf40": "d",
+    "rhythm_auc": 0.851,
+    "rhythm_auc_95": [
+     0.787,
+     0.905
+    ],
+    "q1_pass_generated": 0.879
+   },
+   {
+    "name": "Self-Forcing",
+    "mode": "T2V",
+    "held_out": false,
+    "beat": "d",
+    "beat_crf40": "d",
+    "rhythm_auc": 0.946,
+    "rhythm_auc_95": [
+     0.906,
+     0.979
+    ],
+    "q1_pass_generated": 0.857
+   },
+   {
+    "name": "LTX-2.3",
+    "mode": "I2V",
+    "held_out": true,
+    "beat": "pass",
+    "beat_crf40": "pass",
+    "rhythm_auc": 0.695,
+    "rhythm_auc_95": [
+     0.612,
+     0.773
+    ],
+    "q1_pass_generated": 0.857
+   },
+   {
+    "name": "LTX-2.3",
+    "mode": "T2V",
+    "held_out": true,
+    "beat": "d",
+    "beat_crf40": "d",
+    "rhythm_auc": 0.697,
+    "rhythm_auc_95": [
+     0.607,
+     0.777
+    ],
+    "q1_pass_generated": 0.871
+   },
+   {
+    "name": "daVinci-MagiHuman",
+    "mode": "I2V",
+    "held_out": true,
+    "beat": "pass",
+    "beat_crf40": "pass",
+    "rhythm_auc": 0.567,
+    "rhythm_auc_95": [
+     0.48,
+     0.655
+    ],
+    "q1_pass_generated": 0.829
+   },
+   {
+    "name": "daVinci-MagiHuman",
+    "mode": "T2V",
+    "held_out": true,
+    "beat": "d",
+    "beat_crf40": "b",
+    "rhythm_auc": 0.607,
+    "rhythm_auc_95": [
+     0.512,
+     0.696
+    ],
+    "q1_pass_generated": 0.864
+   }
+  ]
+ },
+ "external": {
+  "frozen": "2026-12-18 23:59:10 EST",
+  "skipped": 0,
+  "n": {
+   "generated": 127,
+   "real": 31
+  },
+  "q1_pass": {
+   "generated": 115,
+   "real": 30
+  },
+  "detectors": [
+   {
+    "key": "face",
+    "label": "Face",
+    "generated": 110,
+    "real": 27
+   },
+   {
+    "key": "background",
+    "label": "Background",
+    "generated": 87,
+    "real": 21
+   },
+   {
+    "key": "format",
+    "label": "Format only",
+    "generated": 8,
+    "real": 3
+   },
+   {
+    "key": "clip",
+    "label": "CLIP",
+    "generated": 126,
+    "real": 27
+   },
+   {
+    "key": "rhythm",
+    "label": "Rhythm",
+    "generated": 93,
+    "real": 10
+   },
+   {
+    "key": "face + rhythm",
+    "label": "Face + rhythm",
+    "generated": 111,
+    "real": 13
+   }
+  ],
+  "generators": [
+   {
+    "name": "Kling",
+    "n": 20,
+    "called": {
+     "face": 16,
+     "background": 16,
+     "format": 0,
+     "clip": 20,
+     "rhythm": 8,
+     "face + rhythm": 11
+    }
+   },
+   {
+    "name": "Luma",
+    "n": 21,
+    "called": {
+     "face": 20,
+     "background": 11,
+     "format": 4,
+     "clip": 20,
+     "rhythm": 8,
+     "face + rhythm": 19
+    }
+   },
+   {
+    "name": "Pika",
+    "n": 20,
+    "called": {
+     "face": 19,
+     "background": 18,
+     "format": 0,
+     "clip": 20,
+     "rhythm": 20,
+     "face + rhythm": 20
+    }
+   },
+   {
+    "name": "PixVerse",
+    "n": 20,
+    "called": {
+     "face": 15,
+     "background": 9,
+     "format": 2,
+     "clip": 20,
+     "rhythm": 16,
+     "face + rhythm": 19
+    }
+   },
+   {
+    "name": "Runway",
+    "n": 20,
+    "called": {
+     "face": 18,
+     "background": 14,
+     "format": 0,
+     "clip": 20,
+     "rhythm": 18,
+     "face + rhythm": 20
+    }
+   },
+   {
+    "name": "Sora",
+    "n": 26,
+    "called": {
+     "face": 22,
+     "background": 19,
+     "format": 2,
+     "clip": 26,
+     "rhythm": 23,
+     "face + rhythm": 22
+    }
+   }
+  ]
+ }
+}

@@ -176,6 +176,7 @@ splits/              development pairs (Part 1) and clip lists (Part 2)
 frozen/, models/     the frozen Part 2 manifest and detectors; YuNet and Haar face detectors
 tests/               unit tests on synthetic signals with known answers
 figures/             result figures
+web/                 the website at pulsechecks.app: live webcam demo, real-or-AI game and results
 ```
 
 ## Usage

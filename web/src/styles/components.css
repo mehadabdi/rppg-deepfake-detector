@@ -1,0 +1,394 @@
+/* ---------- Tab pill glide ---------- */
+
+.tabs {
+  position: relative;
+  font-size: var(--text-16);
+  font-weight: 500;
+}
+
+.tabs__list {
+  display: flex;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tabs__item {
+  display: block;
+  padding: 0.4rem 0.95rem;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: none;
+  color: var(--ink-soft);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.tabs__item:hover {
+  color: var(--ink);
+}
+
+/* A copy of the labels in paper color on an ink pill, clipped to where the pill is. */
+.tabs__ink {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: var(--ink);
+  border-radius: var(--radius-pill);
+  clip-path: inset(0 var(--right, 100%) 0 var(--left, 0) round var(--radius-pill));
+}
+
+.tabs__ink .tabs__item {
+  color: var(--paper);
+}
+
+/* ---------- Buttons ---------- */
+
+.button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 3.25rem;
+  padding: 0 1.6rem;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--ink);
+  color: var(--paper);
+  font-size: var(--text-18);
+  font-weight: 600;
+  letter-spacing: 0.005em;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.button:disabled,
+.button[aria-disabled="true"] {
+  cursor: default;
+}
+
+.button--quiet {
+  background: transparent;
+  color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.text-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink-soft);
+  font-size: var(--text-14);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.text-button:hover {
+  color: var(--ink);
+}
+
+/* ---------- Button to progress ---------- */
+
+.progress-button {
+  overflow: hidden;
+  transform-origin: left center;
+}
+
+.progress-button__label {
+  position: relative;
+  z-index: 1;
+  display: inline-block;
+}
+
+.progress-button__fill {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  background: var(--pulse);
+  transform-origin: left center;
+  transform: scaleX(var(--progress, 0));
+}
+
+/* ---------- Toggle squash ---------- */
+
+.toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.25rem 0;
+  border: 0;
+  background: none;
+  font-size: var(--text-16);
+  font-weight: 500;
+}
+
+.toggle:disabled {
+  cursor: default;
+  color: var(--ink-faint);
+}
+
+.toggle__track {
+  position: relative;
+  width: 2.75rem;
+  height: 1.5rem;
+  border-radius: var(--radius-pill);
+  background: var(--line);
+  transition: background-color 0.25s var(--ease-out);
+}
+
+.toggle[aria-checked="true"] .toggle__track {
+  background: var(--ink);
+}
+
+.toggle:disabled .toggle__track {
+  background: var(--paper-deep);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.toggle__knob {
+  position: absolute;
+  top: 0.1875rem;
+  left: 0.1875rem;
+  width: 1.125rem;
+  height: 1.125rem;
+  border-radius: var(--radius-pill);
+  background: #fff;
+  box-shadow: 0 1px 2px rgb(31 36 48 / 0.25);
+}
+
+/* ---------- Hold to confirm ---------- */
+
+.hold {
+  position: relative;
+  overflow: hidden;
+  min-width: 8.5rem;
+  min-height: 3.5rem;
+  padding: 0 1.75rem;
+  border: 0;
+  border-radius: var(--radius-pill);
+  font-size: var(--text-21);
+  font-weight: 600;
+  font-stretch: 87.5%;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.hold--ai {
+  background: var(--slate-wash);
+  color: var(--slate);
+}
+
+.hold--real {
+  background: var(--pulse-wash);
+  color: var(--pulse-deep);
+}
+
+.hold__fill {
+  position: absolute;
+  inset: 0;
+  background: currentColor;
+  clip-path: inset(calc((1 - var(--held, 0)) * 100%) 0 0 0);
+}
+
+.hold__label {
+  position: relative;
+}
+
+/* The label flips to paper color exactly where the fill has risen past it. */
+.hold__label--over {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: var(--paper);
+  clip-path: inset(calc((1 - var(--held, 0)) * 100%) 0 0 0);
+}
+
+/* ---------- Skeleton handoff ---------- */
+
+@property --reveal {
+  syntax: "<percentage>";
+  inherits: true;
+  initial-value: 0%;
+}
+
+.handoff {
+  position: relative;
+  --reveal: 0%;
+}
+
+.handoff[data-state="revealing"] {
+  --reveal: 130%;
+  transition: --reveal 0.9s cubic-bezier(0.45, 0, 0.25, 1);
+}
+
+.handoff[data-state="shown"] {
+  --reveal: 130%;
+}
+
+.handoff__content {
+  -webkit-mask-image: linear-gradient(100deg, #000 calc(var(--reveal) - 24%), transparent calc(var(--reveal) - 6%));
+  mask-image: linear-gradient(100deg, #000 calc(var(--reveal) - 24%), transparent calc(var(--reveal) - 6%));
+}
+
+.handoff[data-state="shown"] .handoff__content {
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+
+.handoff__skeleton {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  align-content: start;
+  gap: 0.6rem;
+  pointer-events: none;
+  -webkit-mask-image: linear-gradient(100deg, transparent calc(var(--reveal) - 6%), #000 calc(var(--reveal) + 4%));
+  mask-image: linear-gradient(100deg, transparent calc(var(--reveal) - 6%), #000 calc(var(--reveal) + 4%));
+}
+
+.handoff[data-state="shown"] .handoff__skeleton {
+  display: none;
+}
+
+.skeleton-bar {
+  height: 0.9rem;
+  border-radius: var(--radius-small);
+  background:
+    linear-gradient(100deg, transparent 30%, rgb(255 255 255 / 0.85) 50%, transparent 70%) var(--sweep, -150%) 0 / 60% 100% no-repeat,
+    var(--paper-deep);
+  animation: shimmer 1.4s linear infinite;
+}
+
+.skeleton-bar--title {
+  height: 2.2rem;
+  width: 55%;
+}
+
+.skeleton-bar--short {
+  width: 70%;
+}
+
+/* While revealing, the last sweep rides the edge between skeleton and content. */
+.handoff[data-state="revealing"] .skeleton-bar {
+  animation: none;
+  background:
+    linear-gradient(100deg, transparent 0, rgb(255 255 255 / 0.95) 50%, transparent 100%) calc(var(--reveal) * 1.25 - 40%) 0 / 30% 100% no-repeat,
+    var(--paper-deep);
+}
+
+@keyframes shimmer {
+  to {
+    background-position:
+      250% 0,
+      0 0;
+  }
+}
+
+/* ---------- Origin-aware explainer ---------- */
+
+.explain {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink-soft);
+  font-size: var(--text-14);
+  text-decoration: underline dotted;
+  text-underline-offset: 0.25em;
+}
+
+.explain:hover,
+.explain[aria-expanded="true"] {
+  color: var(--ink);
+}
+
+.explain-panel {
+  position: fixed;
+  z-index: 20;
+  width: min(22rem, calc(100vw - 2rem));
+  padding: 1rem 1.15rem 1.1rem;
+  border-radius: 6px;
+  background: var(--ink);
+  color: var(--paper);
+  font-family: var(--font-text);
+  font-size: var(--text-18);
+  line-height: 1.45;
+  box-shadow: 0 18px 40px -12px rgb(31 36 48 / 0.45);
+  transform-origin: var(--origin-x, 50%) var(--origin-y, 0);
+}
+
+.explain-panel[hidden] {
+  display: none;
+}
+
+.explain-panel h3 {
+  margin-bottom: 0.35rem;
+  font-family: var(--font-ui);
+  font-size: var(--text-16);
+  font-weight: 600;
+}
+
+.explain-panel p + p {
+  margin-top: 0.5rem;
+}
+
+/* ---------- Search expand ---------- */
+
+.search {
+  position: relative;
+  height: 2.75rem;
+  width: 2.75rem;
+  border-radius: var(--radius-pill);
+  background: #fff;
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.search__toggle {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  left: 0;
+  width: 2.75rem;
+  height: 2.75rem;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: none;
+}
+
+.search__toggle svg {
+  width: 1.15rem;
+  height: 1.15rem;
+}
+
+.search__field {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  padding: 0 1rem 0 2.6rem;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  font-size: var(--text-16);
+  opacity: 0;
+}
+
+.search__field:focus-visible {
+  outline: none;
+}
+
+.search:focus-within {
+  box-shadow: inset 0 0 0 2px var(--ink);
+}
+
+.search__field::-webkit-search-cancel-button {
+  display: none;
+}

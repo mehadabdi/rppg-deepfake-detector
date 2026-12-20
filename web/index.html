@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Pulse check: can a camera find your heartbeat?</title>
+    <meta name="description" content="Your face changes color a little with every heartbeat. Measure yours live in the browser, then try telling real video from AI." />
+    <meta name="theme-color" content="#f8f4f4" />
+    <link rel="canonical" href="https://pulsechecks.app/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://pulsechecks.app/" />
+    <meta property="og:title" content="Pulse check: can a camera find your heartbeat?" />
+    <meta property="og:description" content="Your face changes color a little with every heartbeat. Measure yours live in the browser, then try telling real video from AI." />
+    <meta property="og:image" content="https://pulsechecks.app/og.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Pulse check: can a camera find your heartbeat? A red pulse trace on ECG paper." />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  </head>
+  <body>
+    <header class="masthead">
+      <a class="wordmark" href="#live"><span class="wordmark__dot" aria-hidden="true"></span>Pulse check</a>
+      <nav class="tabs" aria-label="Sections" data-nav>
+        <ul class="tabs__list">
+          <li><a class="tabs__item" href="#live">Live</a></li>
+          <li><a class="tabs__item" href="#game">Game</a></li>
+          <li><a class="tabs__item" href="#how">How it works</a></li>
+          <li><a class="tabs__item" href="#results">Results</a></li>
+        </ul>
+      </nav>
+      <a class="masthead__source" href="https://github.com/mehadabdi/rppg-deepfake-detector">Code on GitHub</a>
+    </header>
+
+    <main>
+      <!-- Live -->
+      <section class="view live" data-view="live" aria-labelledby="live-title">
+        <div class="live__intro">
+          <h1 class="view__title" id="live-title">Can it find your heartbeat?</h1>
+          <p class="view__lede">
+            Each heartbeat pushes blood into your face and changes its color by less than one percent. You can't see
+            that. A camera can, if you sit still in good light for 30 seconds.
+          </p>
+        </div>
+
+        <div class="live__stage stage" data-camera="off">
+          <video class="stage__video" playsinline muted></video>
+          <canvas class="stage__tint" aria-hidden="true"></canvas>
+          <canvas class="stage__overlay" aria-hidden="true"></canvas>
+          <div class="stage__idle">
+            <svg viewBox="0 0 120 150" aria-hidden="true"><ellipse cx="60" cy="72" rx="44" ry="58" /></svg>
+            <p>Camera off</p>
+          </div>
+          <p class="stage__badge" hidden>Amplified about <span data-gain>100</span>×</p>
+        </div>
+
+        <div class="live__switches">
+          <button class="toggle" type="button" role="switch" aria-checked="true" data-switch="boxes">
+            <span class="toggle__track"><span class="toggle__knob"></span></span>Face boxes
+          </button>
+          <button class="toggle" type="button" role="switch" aria-checked="false" data-switch="amplify" disabled>
+            <span class="toggle__track"><span class="toggle__knob"></span></span>Amplify
+          </button>
+          <button class="explain" type="button" aria-expanded="false" aria-controls="explain-amplify">What does amplify do?</button>
+        </div>
+
+        <div class="live__actions">
+          <button class="button progress-button" type="button" data-action="measure">
+            <span class="progress-button__fill"></span>
+            <span class="progress-button__label">Find my heartbeat</span>
+          </button>
+          <p class="live__note">It runs in your browser. Your video never leaves your device.</p>
+        </div>
+
+        <div class="live__readout readout">
+          <canvas class="readout__heart" aria-hidden="true"></canvas>
+          <div class="readout__text">
+            <p class="readout__bpm" data-tone="idle"><span class="readout__value" data-bpm>– –</span><span class="readout__unit">BPM</span></p>
+            <div class="handoff readout__status" data-state="shown">
+              <p class="handoff__content" data-status role="status">Press the button and allow the camera.</p>
+              <div class="handoff__skeleton" aria-hidden="true">
+                <span class="skeleton-bar"></span>
+                <span class="skeleton-bar skeleton-bar--short"></span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <figure class="live__trace chart">
+          <figcaption class="chart__caption">
+            Your pulse signal
+            <button class="explain" type="button" aria-expanded="false" aria-controls="explain-trace">What am I looking at?</button>
+          </figcaption>
+          <canvas class="chart__canvas chart-paper" data-trace role="img" aria-label="The filtered color of your skin over the last eight seconds"></canvas>
+        </figure>
+
+        <figure class="live__spectrum chart">
+          <figcaption class="chart__caption">
+            Strongest rhythm
+            <button class="explain" type="button" aria-expanded="false" aria-controls="explain-spectrum">How does it decide?</button>
+          </figcaption>
+          <canvas class="chart__canvas chart__canvas--short chart-paper" data-spectrum role="img" aria-label="How strong each heart rate is in the signal"></canvas>
+        </figure>
+
+        <p class="live__off"><button class="text-button" type="button" data-action="stop" hidden>Turn off the camera</button></p>
+      </section>
+
+      <!-- Game -->
+      <section class="view game" data-view="game" aria-labelledby="game-title" hidden>
+        <h1 class="view__title" id="game-title">Real or AI?</h1>
+        <p class="view__lede">
+          Ten clips, a few seconds each. Some are real people. The rest were made by AI video generators like Sora and
+          Kling. Drag a clip right if you think it's real, left if you think it's AI, or hold a button.
+        </p>
+
+        <div class="game__board">
+          <p class="game__count" data-count></p>
+          <div class="deck" data-deck></div>
+          <div class="game__choices">
+            <button class="hold hold--ai" type="button" data-answer="ai" aria-describedby="hold-hint">
+              <span class="hold__fill"></span><span class="hold__label">AI</span><span class="hold__label hold__label--over" aria-hidden="true">AI</span>
+            </button>
+            <p class="game__hint" id="hold-hint">Hold to choose</p>
+            <button class="hold hold--real" type="button" data-answer="real" aria-describedby="hold-hint">
+              <span class="hold__fill"></span><span class="hold__label">Real</span><span class="hold__label hold__label--over" aria-hidden="true">Real</span>
+            </button>
+          </div>
+          <div class="handoff game__reveal" data-state="loading" aria-live="polite">
+            <div class="handoff__content" data-reveal></div>
+            <div class="handoff__skeleton" aria-hidden="true">
+              <span class="skeleton-bar skeleton-bar--title"></span>
+              <span class="skeleton-bar"></span>
+              <span class="skeleton-bar skeleton-bar--short"></span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- How it works -->
+      <section class="view how" data-view="how" aria-labelledby="how-title" hidden>
+        <h1 class="view__title" id="how-title">How it works</h1>
+        <p class="view__lede">
+          Find the skin, average its color in every frame, cancel out everything that isn't blood, and look for a
+          steady rhythm. The demo on this site runs the same steps as the research code, rewritten for the browser.
+        </p>
+
+        <ol class="how__steps">
+          <li>
+            <h2>Find the face</h2>
+            <p>
+              A small face detector, YuNet, marks the eyes, the tip of the nose and the corners of the mouth in every
+              frame. Seven patches of skin are placed from those points: the forehead, both cheeks, and four around the
+              mouth. Their size follows the distance between the eyes, so they stay on the same skin when you lean in
+              or back.
+            </p>
+          </li>
+          <li>
+            <h2>Average the color</h2>
+            <p>
+              Each frame turns into three numbers: the average red, green and blue of those patches. Thirty seconds of
+              video gives three wobbly lines, and almost all of the wobble is light and movement, not blood.
+            </p>
+          </li>
+          <li>
+            <h2>Cancel what isn't a pulse</h2>
+            <p>
+              Blood absorbs green light more than red or blue, so a heartbeat shifts the three colors in a particular
+              proportion. A brightness change shifts them all equally. POS, a method published by researchers at
+              Philips in 2017, combines the three lines so the brightness direction cancels out and the pulse
+              direction survives.
+            </p>
+          </li>
+          <li>
+            <h2>Find the rhythm</h2>
+            <p>
+              What's left is filtered to between 42 and 180 beats per minute and split into its rhythms. A heartbeat
+              shows up as one peak that stands well above the rest. The site only names a number when that peak is
+              clear, holds steady for the last ten seconds, and the wall behind you isn't pulsing at the same rate,
+              which would mean a flickering light rather than a heart.
+            </p>
+          </li>
+        </ol>
+
+        <h2 class="how__heading">What this has to do with AI video</h2>
+        <div class="how__prose">
+          <p>
+            A real video of a person carries their pulse. I wanted to know whether fake ones do, so I measured the
+            same signals on real and fake videos and trained detectors on them.
+          </p>
+          <p>
+            <strong>Face swaps.</strong> On the older kind of fake, where a model edits part of a real video, the
+            measurements tell real from fake fairly well: an AUC of 0.93 for Deepfakes and 0.84 for NeuralTextures on
+            600 videos held back until the end. But not because fakes lack a heartbeat. They don't; the real pulse
+            leaks through from the original video. What gives them away is that the edited part of the face behaves
+            differently from the untouched forehead.
+          </p>
+          <p>
+            <strong>Fully generated video.</strong> Newer generators make every frame from scratch, and in 4-second
+            clips their faces show a "pulse" as often as real faces do. The heartbeat didn't separate them. What did
+            was timing: many of these models produce video in groups of frames, and that leaves a faint repeating beat
+            in how sharp each frame is and how much it changes. It held up on two generators the detector had never
+            seen, though its scores are modest and it doesn't show up for every generator. On clips from six
+            commercial generators, Sora among them, it caught 93 of 127 and wrongly flagged 10 of 31 real ones.
+          </p>
+          <p>
+            Every test was planned before the data was opened, and the final test was scored once. The
+            <a href="#results">results</a> include where it fails.
+          </p>
+        </div>
+
+        <h2 class="how__heading">Who made this</h2>
+        <div class="how__prose">
+          <p>
+            I'm Mehad Abdi, a computer science student at Virginia Tech. I started this after a trip to Ethiopia, where
+            five of the six TV ads we watched were made with AI, and no one in my family could tell. The code, the
+            protocol and the full write-up are on
+            <a href="https://github.com/mehadabdi/rppg-deepfake-detector">GitHub</a>.
+          </p>
+        </div>
+      </section>
+
+      <!-- Results -->
+      <section class="view results" data-view="results" aria-labelledby="results-title" hidden>
+        <h1 class="view__title" id="results-title">Results</h1>
+        <p class="view__lede">
+          Each test here was fixed before the data it ran on was opened, and scored once. AUC runs from 0.5, a coin
+          flip, to 1, perfect.
+        </p>
+
+        <nav class="tabs results__parts" aria-label="Parts of the project" data-parts>
+          <ul class="tabs__list">
+            <li><button class="tabs__item" type="button" data-part="swaps">Face swaps</button></li>
+            <li><button class="tabs__item" type="button" data-part="generated">Fully generated</button></li>
+            <li><button class="tabs__item" type="button" data-part="outside">Outside check</button></li>
+          </ul>
+        </nav>
+
+        <div class="results__panel" data-panel="swaps"></div>
+        <div class="results__panel" data-panel="generated" hidden></div>
+        <div class="results__panel" data-panel="outside" hidden></div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <div>
+        <p>Made by Mehad Abdi. Built for learning and research, not for diagnosing anything about your heart.</p>
+        <ul class="footer__links">
+          <li><a href="https://github.com/mehadabdi/rppg-deepfake-detector">Code and write-up on GitHub</a></li>
+          <li><a href="https://www.linkedin.com/in/mehadabdi">Mehad on LinkedIn</a></li>
+        </ul>
+      </div>
+      <div>
+        <p>
+          AI clips: the Netherlands Forensic Institute's synthetic portrait videos (CC BY-SA 4.0), cut to their first
+          4 seconds and resized. Real clips: Pexels. Face detector: YuNet, from OpenCV Zoo.
+        </p>
+      </div>
+    </footer>
+
+    <!-- Explainers: each opens from the button that names it -->
+    <div class="explain-panel" id="explain-trace" role="dialog" aria-label="Your pulse signal" hidden>
+      <h3>Your pulse signal</h3>
+      <p>
+        The color of your skin over the last few seconds, with everything that isn't a pulse filtered out. Each bump is
+        a heartbeat arriving in your face. It runs about a second behind you.
+      </p>
+    </div>
+    <div class="explain-panel" id="explain-spectrum" role="dialog" aria-label="Strongest rhythm" hidden>
+      <h3>Strongest rhythm</h3>
+      <p>The same signal split into rhythms from 40 to 180 beats per minute. A heartbeat is one tall peak; noise is a row of small ones.</p>
+      <p>A number only counts when the peak stands clear of the rest, stays put for the last ten seconds, and the wall behind you isn't pulsing at the same rate.</p>
+    </div>
+    <div class="explain-panel" id="explain-amplify" role="dialog" aria-label="Amplify" hidden>
+      <h3>Amplify</h3>
+      <p>Tints your face with the pulse it measured, about a hundred times stronger than the real change, so you can see it.</p>
+      <p>It only turns on after a clear beat, because amplifying noise would make any face look like it's beating.</p>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

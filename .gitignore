@@ -1,5 +1,5 @@
 # datasets and videos (FaceForensics++ terms: no redistribution)
-data/
+/data/
 download.py
 *.mp4
 *.MP4
@@ -7,6 +7,8 @@ download.py
 *.MOV
 *.m4v
 *.avi
+# except the website's game clips (NFI clips under CC BY-SA 4.0 and Pexels clips; see web/public/clips/README.md)
+!web/public/clips/*.mp4
 
 # generated output
 results/

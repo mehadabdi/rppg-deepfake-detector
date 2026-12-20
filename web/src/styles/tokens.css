@@ -1,0 +1,39 @@
+/*
+ * Chart paper: the faint red grid of an ECG strip, ink for words, and one
+ * blood red for the heartbeat. Slate stands for "no heartbeat" (AI).
+ */
+:root {
+  --paper: #f8f4f4;
+  --paper-deep: #f0e9e9;
+  --grid: #ecd5d3;
+  --grid-strong: #dfb9b6;
+  --line: #e2d8d8;
+  --ink: #1f2430;
+  --ink-soft: #5e6472;
+  --ink-faint: #8c909b;
+  --pulse: #c4223f;
+  --pulse-deep: #a11632;
+  --pulse-wash: #f7dde0;
+  --slate: #3d5a80;
+  --slate-wash: #dfe5ee;
+  --stage: #171a22;
+
+  --font-ui: "Archivo Variable", "Archivo", "Helvetica Neue", Arial, sans-serif;
+  --font-text: "Newsreader Variable", "Newsreader", Georgia, serif;
+
+  /* Bringhurst's scale: 14, 16, 18, 21, 24, 36, 48, 72 */
+  --text-14: 0.875rem;
+  --text-16: 1rem;
+  --text-18: 1.125rem;
+  --text-21: 1.3125rem;
+  --text-24: 1.5rem;
+  --text-36: 2.25rem;
+  --text-48: 3rem;
+  --text-72: 4.5rem;
+
+  --gap: clamp(1.25rem, 2.5vw, 2.5rem);
+  --page: min(76rem, 100% - 2 * clamp(1.25rem, 4vw, 3rem));
+  --radius-small: 3px;
+  --radius-pill: 999px;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+}

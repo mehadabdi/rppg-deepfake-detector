@@ -1,0 +1,22 @@
+[
+  {"src": "clips/ai-sora-5.mp4", "truth": "ai", "generator": "Sora", "credit": "Collected by the Netherlands Forensic Institute", "detector": 0.406},
+  {"src": "clips/ai-sora-17.mp4", "truth": "ai", "generator": "Sora", "credit": "Collected by the Netherlands Forensic Institute", "detector": 0.817},
+  {"src": "clips/ai-kling-6.mp4", "truth": "ai", "generator": "Kling", "credit": "Collected by the Netherlands Forensic Institute", "detector": 0.403},
+  {"src": "clips/ai-kling-9.mp4", "truth": "ai", "generator": "Kling", "credit": "Collected by the Netherlands Forensic Institute", "detector": 0.552},
+  {"src": "clips/ai-pika-14.mp4", "truth": "ai", "generator": "Pika", "credit": "Collected by the Netherlands Forensic Institute", "detector": 0.896},
+  {"src": "clips/ai-pika-15.mp4", "truth": "ai", "generator": "Pika", "credit": "Collected by the Netherlands Forensic Institute", "detector": 0.793},
+  {"src": "clips/ai-pixverse-7.mp4", "truth": "ai", "generator": "PixVerse", "credit": "Collected by the Netherlands Forensic Institute", "detector": 0.645},
+  {"src": "clips/ai-pixverse-13.mp4", "truth": "ai", "generator": "PixVerse", "credit": "Collected by the Netherlands Forensic Institute", "detector": 0.799},
+  {"src": "clips/ai-runway-8.mp4", "truth": "ai", "generator": "Runway", "credit": "Collected by the Netherlands Forensic Institute", "detector": 0.677},
+  {"src": "clips/ai-runway-16.mp4", "truth": "ai", "generator": "Runway", "credit": "Collected by the Netherlands Forensic Institute", "detector": 0.795},
+  {"src": "clips/real-6371970.mp4", "truth": "real", "generator": null, "credit": "From Pexels", "detector": 0.235},
+  {"src": "clips/real-6943924.mp4", "truth": "real", "generator": null, "credit": "From Pexels", "detector": 0.227},
+  {"src": "clips/real-7507181.mp4", "truth": "real", "generator": null, "credit": "From Pexels", "detector": 0.508},
+  {"src": "clips/real-7586536.mp4", "truth": "real", "generator": null, "credit": "From Pexels", "detector": 0.513},
+  {"src": "clips/real-8217048.mp4", "truth": "real", "generator": null, "credit": "From Pexels", "detector": 0.299},
+  {"src": "clips/real-8489231.mp4", "truth": "real", "generator": null, "credit": "From Pexels", "detector": 0.212},
+  {"src": "clips/real-8626640.mp4", "truth": "real", "generator": null, "credit": "From Pexels", "detector": 0.196},
+  {"src": "clips/real-13634958.mp4", "truth": "real", "generator": null, "credit": "From Pexels", "detector": 0.284},
+  {"src": "clips/real-16526749.mp4", "truth": "real", "generator": null, "credit": "From Pexels", "detector": 0.379},
+  {"src": "clips/real-17485070.mp4", "truth": "real", "generator": null, "credit": "From Pexels", "detector": 0.462}
+]
