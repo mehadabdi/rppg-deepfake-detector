@@ -6,11 +6,14 @@ import "./styles/layout.css";
 import "./styles/components.css";
 import "./styles/views.css";
 
+import { inject } from "@vercel/analytics";
 import { explainers } from "./ui/explain";
 import { PillTabs } from "./ui/tabs";
 import { game } from "./views/game";
 import { live } from "./views/live";
 import { results } from "./views/results";
+
+inject();
 
 const VIEWS = ["live", "game", "how", "results"] as const;
 type View = (typeof VIEWS)[number];
