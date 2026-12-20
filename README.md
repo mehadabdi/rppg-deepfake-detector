@@ -4,7 +4,7 @@ Detecting deepfake face videos with **remote photoplethysmography (rPPG)**: the 
 
 Early physiological detectors (FakeCatcher, DeepFakesON-Phys) relied on fakes having no pulse. Seibold et al. (2025) showed that high-quality deepfakes can *inherit* a realistic pulse from their driving video, so "is there a heartbeat?" is no longer enough. This project asks a harder question: **does the color signal behave the same way across the whole face?** A manipulation edits part of the face. The part it leaves alone, here the forehead, is a built-in reference for the part it changed.
 
-[Part 1](#part-1-results-face-swaps-and-reenactment) tests this on face swaps and reenactment from FaceForensics++. [Part 2](#part-2-results-fully-generated-video) moves to video that's generated from scratch, with no real face underneath, under a protocol fixed before any of its data was downloaded. There the heartbeat stops being a useful cue, and the thing that gives the video away is a timing beat left by the generator.
+[Part 1](#part-1-results-face-swaps-and-reenactment) tests this on face swaps and reenactment from FaceForensics++. [Part 2](#part-2-results-fully-generated-video) moves to video that's generated from scratch, with no real face underneath, under a protocol fixed before any of its data was downloaded. There the heartbeat stops being a useful cue, and the thing that gives the video away is a timing beat left by the generator. A detector built on that beat caught 93 of 127 clips from Sora and five other commercial generators it had never seen, and wrongly flagged 10 of 31 real videos.
 
 ## How it works
 
@@ -121,7 +121,22 @@ The beat passes all four checks for 7 of 15 combinations at CRF 23, including bo
 
 This is a generator-associated temporal signature: a periodic pattern in frame-to-frame change that survives shuffling, re-encoding and the frame-type control. It fits how these models decode video in groups of frames, but this analysis doesn't show where in the generator it comes from.
 
-**What it means.** In 4-second clips of fully generated faces, the heartbeat isn't a usable cue: generated faces carry a "pulse" as strong as real ones, and a camera barely finds a real pulse in that time anyway. What separated generated from real video was timing in the generator's output, not physiology. It isn't universal, holding for 7 of 15 combinations and 4 after heavy compression, and its scores are modest. But it was the only signal here that carried over to new generators and new real videos.
+**4. Commercial generators (external check).** Scored once, after the test, with everything still frozen: 127 clips from Sora, Kling, Luma, Pika, PixVerse and Runway from the Netherlands Forensic Institute's [synthetic portrait videos](https://huggingface.co/datasets/NetherlandsForensicInstitute/synthetic-portrait-videos), and 31 real clips from Pexels, chosen by the rules dated 20 December under the protocol's Deviations and listed in [docs/external-real-clips.csv](docs/external-real-clips.csv). None of these generators were used in training. Each clip was cut to its first 4.0 s and read at the closest training frame rate, as in the test. No clip was skipped.
+
+| called AI | AI clips (of 127) | real clips (of 31) |
+|---|---|---|
+| face | 110 (87%) | 27 (87%) |
+| background | 87 (69%) | 21 (68%) |
+| format only | 8 (6%) | 3 (10%) |
+| CLIP | 126 (99%) | 27 (87%) |
+| **rhythm** | **93 (73%)** | **10 (32%)** |
+| face + rhythm | 111 (87%) | 13 (42%) |
+
+The rhythm detector caught 20 of 20 Pika clips, 18 of 20 Runway, 23 of 26 Sora, 16 of 20 PixVerse, 8 of 20 Kling and 8 of 21 Luma. The pulse check (Q1) passed 115 of 127 AI clips and 30 of 31 real ones.
+
+The test set's pattern holds. The face detector called real and AI clips AI at the same rate, and CLIP called nearly everything AI. Only the rhythm detector separated them, and its rate on real clips (32%) is close to the 33% of DFD reals it flagged. On Kling and Luma it did little better than on real clips. Two descriptive checks outside the protocol: 9 of the 10 real clips it flagged were uploaded before 2022, so they aren't AI clips that got past the selection, and the gap holds within frame rate (54 of 81 AI clips and 7 of 20 real ones read at 24–25 fps, 39 of 46 and 3 of 11 at 15 fps). With 158 clips this is a demonstration, not a benchmark.
+
+**What it means.** In 4-second clips of fully generated faces, the heartbeat isn't a usable cue: generated faces carry a "pulse" as strong as real ones, and a camera barely finds a real pulse in that time anyway. What separated generated from real video was timing in the generator's output, not physiology. It isn't universal, holding for 7 of 15 combinations and 4 after heavy compression, and its scores are modest. But it was the only signal here that carried over to new generators and new real videos, and the only one that told commercial generators' clips from real ones in the external check.
 
 **Limitations.**
 - 4 s clips give a frequency resolution of about 0.25 Hz (15 BPM), so heart-rate agreement between regions is coarse. Coherence comes from three overlapping 2-second segments, which biases it upward, so it's descriptive only.
@@ -129,7 +144,7 @@ This is a generator-associated temporal signature: a periodic pattern in frame-t
 - A T2V clip shares only a caption with its source, so pairing controls less for T2V than for I2V.
 - FF++ originals were compressed by YouTube and again by FF++, while generated clips were compressed once. The CRF 40 rerun and DFD limit this difference but can't remove it.
 - CLIP is an appearance baseline here: 8 frames averaged, with no timing information.
-- Open generators only. Commercial models such as Sora appear only in the external check, which runs once on the NFI's portrait videos and a few consented phone videos. Re-encoding by social platforms could erase the beat.
+- Open generators only, apart from the external check. That check has 158 clips, and its real side is Pexels stock footage, not the consented phone videos the protocol planned (see the protocol's Deviations). Re-encoding by social platforms could erase the beat.
 - The WHOOP check is one person on one webcam.
 
 ## Project structure
@@ -216,14 +231,14 @@ python download_nfi.py && python score_external.py                             #
 - [x] Validate against a reference heart rate (WHOOP, one minute of webcam video; passed narrowly on the second valid recording)
 - [x] Part 2: fully generated video (SynthForensics), under a [protocol](docs/part2-protocol.md) fixed before any data was downloaded, frozen at tag `part2-frozen` and scored once
 - [x] Robustness to compression (Part 2 rerun at CRF 40)
-- [ ] External check: commercial generators (NFI portrait videos) and consented phone videos
+- [x] External check: six commercial generators (NFI portrait videos) and real clips from Pexels, scored once
 - [ ] Web demo
 
 ## Data and models
 
 [FaceForensics++](https://github.com/ondyari/FaceForensics) (Rössler et al., ICCV 2019), used under its non-commercial research terms. Videos are not redistributed here. After your access request is approved, `bash download_subset.sh` downloads the development pairs (100 real, 100 Deepfakes and 100 NeuralTextures videos, c23). `bash download_subset.sh 300` adds the held-out pairs, skipping files you already have.
 
-Part 2 uses [SynthForensics](https://huggingface.co/datasets/SynthForensics/SynthForensics) (CC BY-NC 4.0, gated), the FaceForensics++ originals and the DFD originals (downloaded with the FaceForensics++ script), all for non-commercial research under their terms. No video or frame from them is committed or shown, and the Part 2 figure shows aggregate numbers only. The frozen detectors in `models/part2/` were trained on measurements from these datasets, so they carry the same non-commercial terms. The external check uses the Netherlands Forensic Institute's [synthetic portrait videos](https://huggingface.co/datasets/NetherlandsForensicInstitute/synthetic-portrait-videos) (CC BY-SA 4.0). CLIP runs through [open_clip](https://github.com/mlfoundations/open_clip) with OpenAI's ViT-B/32 weights.
+Part 2 uses [SynthForensics](https://huggingface.co/datasets/SynthForensics/SynthForensics) (CC BY-NC 4.0, gated), the FaceForensics++ originals and the DFD originals (downloaded with the FaceForensics++ script), all for non-commercial research under their terms. No video or frame from them is committed or shown, and the Part 2 figure shows aggregate numbers only. The frozen detectors in `models/part2/` were trained on measurements from these datasets, so they carry the same non-commercial terms. The external check uses the Netherlands Forensic Institute's [synthetic portrait videos](https://huggingface.co/datasets/NetherlandsForensicInstitute/synthetic-portrait-videos) (CC BY-SA 4.0) and real clips from [Pexels](https://www.pexels.com/license/), listed by Pexels number in `docs/external-real-clips.csv`. The clips themselves aren't committed. CLIP runs through [open_clip](https://github.com/mlfoundations/open_clip) with OpenAI's ViT-B/32 weights.
 
 `models/face_detection_yunet_2023mar.onnx` is YuNet from the [OpenCV Model Zoo](https://github.com/opencv/opencv_zoo) (MIT License). `models/haarcascade_frontalface_default.xml` is OpenCV's Haar cascade, bundled because recent OpenCV wheels no longer include it.
 
