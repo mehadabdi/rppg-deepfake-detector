@@ -7,7 +7,6 @@ export interface SpringConfig {
   mass?: number;
 }
 
-/** A few feels used across the site. Names describe the motion, not the component. */
 export const SPRINGS = {
   snappy: { stiffness: 520, damping: 34 },
   bouncy: { stiffness: 380, damping: 17 },
@@ -17,11 +16,7 @@ export const SPRINGS = {
 
 const STEP = 1 / 240; // fixed substep: stable for every stiffness used here
 
-/**
- * A damped spring pulling `value` toward `target`. Velocity is kept across
- * retargeting, so an interrupted motion bends into the new one instead of
- * restarting, which is most of what makes interactions feel physical.
- */
+/** Damped spring. Keeps velocity when the target changes. */
 export class Spring implements Animated {
   value: number;
   target: number;
@@ -36,7 +31,7 @@ export class Spring implements Animated {
     this.value = this.target = initial;
   }
 
-  /** Move toward `target`. With reduced motion on, it jumps there instead. */
+  /** Jumps instead with reduced motion on. */
   to(target: number, velocity?: number): this {
     this.target = target;
     if (velocity !== undefined) this.velocity = velocity;
@@ -45,7 +40,6 @@ export class Spring implements Animated {
     return this;
   }
 
-  /** Go straight to `value`, no motion. */
   jump(value: number): this {
     stop(this);
     this.value = this.target = value;

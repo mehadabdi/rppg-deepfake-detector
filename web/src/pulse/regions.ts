@@ -1,10 +1,10 @@
 import { clamp, roundHalfEven } from "./math";
 
-/** (x0, y0, x1, y1), in whole pixels, x1 and y1 exclusive. */
+/** (x0, y0, x1, y1), end exclusive */
 export type Rect = readonly [number, number, number, number];
 export type Point = readonly [number, number];
 
-/** YuNet's five landmarks: two eyes, nose tip, two mouth corners. */
+/** eyes, nose, mouth corners */
 export type Landmarks = readonly [Point, Point, Point, Point, Point];
 
 export const REGIONS = [
@@ -24,11 +24,7 @@ const mul = (a: Point, k: number): Point => [a[0] * k, a[1] * k];
 const dot = (a: Point, b: Point) => a[0] * b[0] + a[1] * b[1];
 const norm = (a: Point) => Math.hypot(a[0], a[1]);
 
-/**
- * The seven skin regions of rppg.landmarks.region_rects. Every size scales with
- * the distance between the eyes, so the regions stay on the same patch of skin
- * as the face moves closer or further away.
- */
+/** Seven skin regions scaled by eye distance (rppg.landmarks.region_rects). */
 export function regionRects(points: Landmarks, width: number, height: number): Record<Region, Rect> {
   const eyes = [points[0], points[1]].sort((p, q) => p[0] - q[0]);
   const mouth = [points[3], points[4]].sort((p, q) => p[0] - q[0]);
@@ -66,7 +62,7 @@ export function regionRects(points: Landmarks, width: number, height: number): R
   return out;
 }
 
-/** Square patches in the top corners, 10% of the frame height, inset by 5% (rppg.clips.background_rects). */
+/** Top-corner wall patches (rppg.clips.background_rects). */
 export function wallRects(width: number, height: number): [Rect, Rect] {
   const side = roundHalfEven(0.1 * height);
   const inset = roundHalfEven(0.05 * height);
@@ -76,7 +72,7 @@ export function wallRects(width: number, height: number): [Rect, Rect] {
   ];
 }
 
-/** Whether an (x, y, w, h) face box, grown by 20%, touches a rectangle (rppg.clips.overlaps). */
+/** rppg.clips.overlaps */
 export function touches(box: readonly [number, number, number, number], rect: Rect, margin = 0.2): boolean {
   const [x, y, w, h] = box;
   const x0 = x - (margin * w) / 2;

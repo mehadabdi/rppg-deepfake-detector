@@ -1,6 +1,5 @@
-/** Anything that animates: advanced every frame until it says it's done. */
 export interface Animated {
-  /** Advance by `dt` seconds. Return false once settled. */
+  /** Return false once settled. */
   tick(dt: number): boolean;
 }
 
@@ -9,7 +8,7 @@ let last = 0;
 let frame = 0;
 
 function run(now: number): void {
-  // A long gap (a background tab, a breakpoint) shouldn't fling anything across the screen.
+  // clamp long gaps (background tab)
   const dt = last ? Math.min((now - last) / 1000, 1 / 30) : 1 / 60;
   last = now;
   for (const a of [...active]) if (!a.tick(dt)) active.delete(a);
@@ -17,7 +16,6 @@ function run(now: number): void {
   if (!frame) last = 0;
 }
 
-/** Start advancing `a` every frame (no-op if it already is). */
 export function animate(a: Animated): void {
   active.add(a);
   if (!frame) frame = requestAnimationFrame(run);

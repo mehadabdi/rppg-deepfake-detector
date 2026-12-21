@@ -1,7 +1,7 @@
 import type { Face } from "./yunet";
 import type { Landmarks } from "./regions";
 
-/** Box (4 numbers) followed by the five landmarks (10 numbers), like the Python tracker's state. */
+/** box (4) + landmarks (10) */
 type State = number[];
 
 const flatten = (face: Face): State => [...face.box, ...face.landmarks.flat()];
@@ -13,12 +13,7 @@ function iou(a: ArrayLike<number>, b: ArrayLike<number>): number {
   return inter / (a[2] * a[3] + b[2] * b[3] - inter + 1e-9);
 }
 
-/**
- * Follows one face with the same jitter suppression as rppg.landmarks.LandmarkTracker:
- * small changes barely move the estimate, real movement is followed quickly.
- * Detector noise would otherwise slide the skin regions around every frame,
- * and that movement shows up in the color trace.
- */
+/** Single-face tracker with jitter suppression, ported from rppg.landmarks.LandmarkTracker. */
 export class FaceTracker {
   private state: State | null = null;
 
@@ -28,7 +23,6 @@ export class FaceTracker {
     private readonly fast = 0.6,
   ) {}
 
-  /** Feed one frame's detections (possibly none); returns the tracked face, or null before the first one. */
   update(faces: Face[]): { box: [number, number, number, number]; landmarks: Landmarks } | null {
     if (faces.length > 0) {
       const detected = flatten(this.pick(faces));
@@ -67,7 +61,6 @@ export class FaceTracker {
     this.state = null;
   }
 
-  /** Stay on the face already being followed; otherwise take the most confident one. */
   private pick(faces: Face[]): Face {
     if (this.state !== null) {
       const box = this.state.slice(0, 4);

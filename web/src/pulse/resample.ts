@@ -1,10 +1,6 @@
 import type { RGB } from "./pos";
 
-/**
- * Put samples taken at uneven times onto an even grid by linear interpolation.
- * Webcam frames arrive a few milliseconds early or late, and the spectrum
- * assumes they don't.
- */
+/** Linear interpolation onto an even time grid. */
 export function resample(times: ArrayLike<number>, values: readonly RGB[], start: number, fps: number, count: number): RGB[] {
   const out: RGB[] = [];
   let j = 0;
@@ -21,7 +17,7 @@ export function resample(times: ArrayLike<number>, values: readonly RGB[], start
   return out;
 }
 
-/** The camera's rate from the median gap between frames, rounded to a whole number. */
+/** fps from the median frame gap. */
 export function frameRate(times: ArrayLike<number>): number {
   const gaps: number[] = [];
   for (let i = Math.max(1, times.length - 300); i < times.length; i++) gaps.push(times[i] - times[i - 1]);

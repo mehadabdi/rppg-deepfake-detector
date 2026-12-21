@@ -4,11 +4,7 @@ const OPEN: SpringConfig = { stiffness: 420, damping: 26 };
 const GAP = 10;
 const MARGIN = 12;
 
-/**
- * Origin-aware explainers: each "What is this?" panel grows out of the very
- * button that opened it, wherever that button is, instead of fading in from
- * nowhere. One open at a time; Escape, a click elsewhere or scrolling closes it.
- */
+/** Explainer panels that grow out of the button that opened them. One open at a time. */
 export function explainers(root: ParentNode = document): void {
   let open: { button: HTMLButtonElement; panel: HTMLElement; spring: Spring } | null = null;
 

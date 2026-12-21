@@ -2,7 +2,7 @@ import { animate, type Animated } from "../motion/loop";
 import { reducedMotion } from "../motion/reduced";
 import { Spring } from "../motion/spring";
 
-/** The heart, in a 100 x 92 box. */
+/** 100 x 92 */
 const HEART = new Path2D(
   "M50 88C22 68 3 49 3 29C3 13 15 3 29 3C39 3 46 9 50 17C54 9 61 3 71 3C85 3 97 13 97 29C97 49 78 68 50 88Z",
 );
@@ -12,12 +12,11 @@ const COLUMNS = 29;
 const SPACING = 100 / (COLUMNS - 1);
 const STEP = 1 / 120;
 
-// Surface waves: speed, pull back to level, and damping, tuned so a nudge
-// sloshes for about two seconds and settles.
+// surface wave tuning
 const WAVE_SPEED = 55;
 const RESTORE = 26;
 const FRICTION = 2.4;
-// The whole surface tilting back and forth, like liquid in a glass that was bumped.
+// tilt
 const TILT_FREQ = 1.7;
 const TILT_DAMPING = 2.1;
 
@@ -25,11 +24,7 @@ function cssColor(name: string, fallback: string): string {
   return getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
 }
 
-/**
- * Liquid heart: a glass heart with red liquid in it. A beat nudges the glass,
- * so the liquid sloshes (a tilt plus ripples that run across and reflect off
- * the walls) and then settles. The level rises while a measurement collects.
- */
+/** Heart filled with liquid that sloshes on each beat. */
 export class LiquidHeart implements Animated {
   private readonly ctx: CanvasRenderingContext2D;
   private readonly heights = new Float64Array(COLUMNS);
@@ -51,12 +46,10 @@ export class LiquidHeart implements Animated {
     this.resize();
   }
 
-  /** How full the glass is, 0 to 1. */
   fill(level: number): void {
     this.level.to(Math.min(1, Math.max(0, level)));
   }
 
-  /** A heartbeat: nudge the glass. */
   slosh(strength = 1): void {
     if (reducedMotion()) return;
     this.side = -this.side;

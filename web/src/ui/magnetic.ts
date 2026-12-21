@@ -3,10 +3,7 @@ import { finePointer } from "../motion/reduced";
 
 const PULL: SpringConfig = { stiffness: 220, damping: 18 };
 
-/**
- * Magnetic button: within reach of the cursor it leans toward it, and its label
- * leans a little further than the button does. Only with a mouse or trackpad.
- */
+/** Button that leans toward the cursor. Mouse/trackpad only. */
 export function magnetic(button: HTMLElement, label: HTMLElement, { lean = 0.2, extra = 0.14, reach = 56 } = {}): () => void {
   if (!finePointer()) return () => {};
   const shift = { x: 0, y: 0, lx: 0, ly: 0 };
@@ -21,7 +18,7 @@ export function magnetic(button: HTMLElement, label: HTMLElement, { lean = 0.2, 
   const move = (e: PointerEvent) => {
     if (e.pointerType !== "mouse" || button.matches(":disabled, [aria-disabled='true']")) return release();
     const r = button.getBoundingClientRect();
-    // Measure from where the button would be at rest, not where it has leaned to.
+    // measure from the resting position
     const cx = r.left + r.width / 2 - shift.x;
     const cy = r.top + r.height / 2 - shift.y;
     const dx = e.clientX - cx;

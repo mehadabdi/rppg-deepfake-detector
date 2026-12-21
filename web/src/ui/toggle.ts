@@ -1,9 +1,6 @@
 import { Spring, SPRINGS } from "../motion/spring";
 
-/**
- * Toggle squash: the knob stretches along the track in proportion to how fast
- * it's moving, and comes back round as it lands.
- */
+/** Toggle whose knob stretches with its speed. */
 export class SquashToggle {
   private readonly knob: HTMLElement;
   private readonly position: Spring;

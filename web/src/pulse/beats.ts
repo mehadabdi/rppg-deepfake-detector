@@ -1,12 +1,7 @@
-/** How far behind live the beats and the tint run. The filter needs a little
- *  signal after a moment before its value there is settled. */
+/** Lag behind live so the filter output has settled. */
 export const DELAY_SECONDS = 1;
 
-/**
- * Picks heartbeats out of the filtered pulse as it streams in: a beat is a
- * local maximum, above the signal's typical size, at least 60% of a beat
- * period after the last one.
- */
+/** Beat = local max above 0.4 x RMS, at least 60% of a period after the last. */
 export class BeatFinder {
   private last = -Infinity;
   private checked = -Infinity;
@@ -17,7 +12,7 @@ export class BeatFinder {
     this.bpm = bpm;
   }
 
-  /** New beats (their times) in `values`, an even trace ending at time `end`. */
+  /** Times of new beats. */
   update(values: ArrayLike<number>, fps: number, end: number): number[] {
     const n = values.length;
     let rms = 0;
@@ -38,7 +33,7 @@ export class BeatFinder {
     return found;
   }
 
-  /** The pulse's size at the delayed point, relative to its typical size (about -1.5 to 1.5). */
+  /** Delayed value / RMS, roughly -1.5 to 1.5. */
   static level(values: ArrayLike<number>, fps: number): number {
     const n = values.length;
     let rms = 0;

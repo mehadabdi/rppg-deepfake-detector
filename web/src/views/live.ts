@@ -1,7 +1,7 @@
 import { read, wave, type Reading } from "../pulse/analysis";
 import { BeatFinder } from "../pulse/beats";
 import { PulseCamera, type FrameView } from "../pulse/camera";
-import { judge, type Verdict } from "../pulse/gate";
+import { faint, judge, type Evidence, type Verdict } from "../pulse/gate";
 import { StripChart, SpectrumChart } from "../ui/charts";
 import { conceal, reveal } from "../ui/handoff";
 import { LiquidHeart } from "../ui/heart";
@@ -10,14 +10,14 @@ import { ProgressButton } from "../ui/progress-button";
 import { SquashToggle } from "../ui/toggle";
 
 const MEASURE_SECONDS = 30;
-/** No number is shown before this much signal: shorter windows mostly find noise. */
+/** Shorter windows mostly find noise. */
 const FIRST_READING_SECONDS = 8;
-/** The steadiness check looks at readings from this last stretch of the measurement. */
+/** Window for the steadiness check. */
 const STEADY_SECONDS = 10;
 const TRACE_SECONDS = 8;
-/** Strongest the amplified tint gets, as an opacity of the pulse red multiplied over the face. */
+/** Max opacity of the amplify tint. */
 const PEAK_TINT = 0.42;
-/** How full the heart gets: the surface stays in its wide part, where a slosh shows. */
+/** Max fill level of the heart. */
 const FULL = 0.72;
 const MODEL = "models/yunet.onnx";
 
@@ -32,7 +32,7 @@ const WHY_NOT: Record<Exclude<Verdict, { clear: true }>["reason"], string> = {
 
 type Box = [number, number, number, number];
 
-/** object-fit: cover, as a mapping from video pixels to element pixels. */
+/** object-fit: cover mapping from video to element pixels. */
 function cover(vw: number, vh: number, w: number, h: number) {
   const scale = Math.max(w / vw, h / vh);
   return { scale, dx: (w - vw * scale) / 2, dy: (h - vh * scale) / 2 };
@@ -81,6 +81,8 @@ export function live(root: HTMLElement, dot: HTMLElement) {
   let session: { start: number; readings: { t: number; bpm: number }[]; timer: number } | null = null;
   let result: Verdict | null = null;
   let beats: BeatFinder | null = null;
+  // clear or faint beat found
+  let pulsing = false;
   let opening = false;
 
   spectrum.draw(null, null, false);
@@ -98,6 +100,7 @@ export function live(root: HTMLElement, dot: HTMLElement) {
   const resetResult = () => {
     result = null;
     beats = null;
+    pulsing = false;
     amplify.set(false);
     amplify.disabled = true;
     badge.hidden = true;
@@ -148,6 +151,7 @@ export function live(root: HTMLElement, dot: HTMLElement) {
     showBpm(null, "idle");
     spectrum.draw(null, null, false);
     heart.fill(0.08);
+    void camera.lockSettings();
     session = { start: camera.now, readings: [], timer: window.setInterval(tick, 250) };
     measure.start("Stop measuring");
     say("Hold still and keep your face in the light.");
@@ -157,6 +161,7 @@ export function live(root: HTMLElement, dot: HTMLElement) {
     if (!session) return;
     clearInterval(session.timer);
     session = null;
+    camera?.unlockSettings();
     measure.finish("Find my heartbeat");
   }
 
@@ -181,19 +186,32 @@ export function live(root: HTMLElement, dot: HTMLElement) {
     const { start: t0, readings } = session;
     clearInterval(session.timer);
     session = null;
+    // keep settings locked for the amplify view
     const reading: Reading | null = read(camera.since(t0).filter((s) => s.t <= t0 + MEASURE_SECONDS));
-    const verdict: Verdict = reading
-      ? judge({
-          bpm: reading.face.bpm,
-          snrDb: reading.face.snrDb,
-          recentBpm: readings.filter((r) => r.t >= MEASURE_SECONDS - STEADY_SECONDS).map((r) => r.bpm),
-          wallBpm: reading.wallBpm,
-          faceShare: reading.faceShare,
-        })
-      : { clear: false, reason: "face", bpm: 0 };
+    const evidence: Evidence | null = reading && {
+      bpm: reading.face.bpm,
+      snrDb: reading.face.snrDb,
+      recentBpm: readings.filter((r) => r.t >= MEASURE_SECONDS - STEADY_SECONDS).map((r) => r.bpm),
+      wallBpm: reading.wallBpm,
+      faceShare: reading.faceShare,
+    };
+    const verdict: Verdict = evidence ? judge(evidence) : { clear: false, reason: "face", bpm: 0 };
     result = verdict;
 
-    if (verdict.clear) {
+    if (!verdict.clear && evidence && faint(evidence)) {
+      pulsing = true;
+      showBpm(verdict.bpm, "tentative");
+      spectrum.draw(reading!.face.spectrum, verdict.bpm, false);
+      say(
+        `Found a faint beat, about ${Math.round(verdict.bpm)} BPM. It didn't stand out enough to count as a clear reading, so treat the number as rough. More light on your face makes it stronger.`,
+      );
+      beats = new BeatFinder(verdict.bpm);
+      amplify.disabled = false;
+      amplify.set(true);
+      boxes.set(false);
+      measure.finish("Measure again");
+    } else if (verdict.clear) {
+      pulsing = true;
       showBpm(verdict.bpm, "clear");
       spectrum.draw(reading!.face.spectrum, verdict.bpm, true);
       say("Found it. One rhythm stands well clear of the noise, and it held steady.");
@@ -225,7 +243,7 @@ export function live(root: HTMLElement, dot: HTMLElement) {
     const recent = camera!.since(camera!.now - TRACE_SECONDS);
     const pulse = wave(recent);
     trace.draw(pulse?.values ?? null);
-    if (!pulse || !result?.clear || !beats) return;
+    if (!pulse || !pulsing || !beats) return;
 
     if (beats.update(pulse.values, pulse.fps, pulse.end).length) {
       heart.slosh();
@@ -253,7 +271,7 @@ export function live(root: HTMLElement, dot: HTMLElement) {
     ctx.stroke();
   }
 
-  /** Flush the face with the measured pulse, delayed by a second and made visible. */
+  /** Tint the face with the pulse, one second behind live. */
   function drawTint(map: ReturnType<typeof cover>, box: Box, level: number, values: ArrayLike<number>): void {
     const ctx = sizeCanvas(tint);
     const { scale, dx, dy } = map;
@@ -261,7 +279,7 @@ export function live(root: HTMLElement, dot: HTMLElement) {
     const cy = dy + (box[1] + box[3] * 0.48) * scale;
     const rx = box[2] * scale * 0.62;
     const ry = box[3] * scale * 0.7;
-    // Only the rising half of each beat shows, with a curve that makes the peak land like a flush.
+    // only the rising half of each beat
     const alpha = PEAK_TINT * Math.max(0, Math.min(1, level / 1.3)) ** 1.5;
     ctx.save();
     ctx.translate(cx, cy);
@@ -276,7 +294,7 @@ export function live(root: HTMLElement, dot: HTMLElement) {
     ctx.fill();
     ctx.restore();
 
-    // How much stronger the tint is than the color change it shows, for the label.
+    // gain for the label
     let rms = 0;
     for (let i = 0; i < values.length; i++) rms += values[i] * values[i];
     rms = Math.sqrt(rms / values.length);
@@ -292,7 +310,6 @@ export function live(root: HTMLElement, dot: HTMLElement) {
   stopButton.addEventListener("click", close);
 
   return {
-    /** Leaving the page section: the camera goes off. */
     leave(): void {
       if (camera) close();
     },

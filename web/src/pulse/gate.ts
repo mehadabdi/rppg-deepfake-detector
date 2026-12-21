@@ -1,18 +1,17 @@
-/**
- * When to say "found it". An enhanced view of a single rhythm will make any
- * face pulse at that rate, noise included, so the site only claims a heartbeat
- * when all four of these hold over the 30 seconds.
- */
+// A reading only counts as clear when all four checks pass.
 
-/** A clear peak: its power (with its harmonic) at least matches the rest of the band.
- *  Noise alone got there in under 1% of simulated 30 s recordings. */
+/** Pure noise passes this in under 1% of simulated 30 s runs. */
 export const MIN_SNR_DB = 0;
-/** The estimate has settled: every reading over the last 10 s within this of the final one. */
+/** Max spread of readings over the last 10 s. */
 export const MAX_DRIFT_BPM = 5;
-/** The wall must not beat at the same rate (the WHOOP check's rule: a flickering light or screen). */
+/** Wall at the same rate means flickering light. */
 export const LIGHT_TOLERANCE_BPM = 5;
-/** The face has to be found in nearly every frame (the research code allows 10% missing). */
+/** Same 10% missing-face limit as the research code. */
 export const MIN_FACE_SHARE = 0.9;
+
+/** Looser limits for a faint beat (amplify only). */
+export const FAINT_SNR_DB = -3;
+export const FAINT_DRIFT_BPM = 10;
 
 export type Verdict =
   | { clear: true; bpm: number }
@@ -21,9 +20,9 @@ export type Verdict =
 export interface Evidence {
   bpm: number;
   snrDb: number;
-  /** Readings from the last 10 seconds of the measurement. */
+  /** last 10 s */
   recentBpm: number[];
-  /** The wall corners' rate, when at least one corner stayed clear of the face. */
+  /** null if the face covered both corners */
   wallBpm: number | null;
   faceShare: number;
 }
@@ -35,4 +34,12 @@ export function judge(e: Evidence): Verdict {
   if (e.snrDb < MIN_SNR_DB) return { clear: false, reason: "noise", bpm };
   if (e.recentBpm.some((b) => Math.abs(b - bpm) > MAX_DRIFT_BPM)) return { clear: false, reason: "unsteady", bpm };
   return { clear: true, bpm };
+}
+
+/** Weak but usable beat. Face and light checks still apply. */
+export function faint(e: Evidence): boolean {
+  if (e.faceShare < MIN_FACE_SHARE) return false;
+  if (e.wallBpm !== null && Math.abs(e.wallBpm - e.bpm) <= LIGHT_TOLERANCE_BPM) return false;
+  if (e.snrDb < FAINT_SNR_DB) return false;
+  return e.recentBpm.every((b) => Math.abs(b - e.bpm) <= FAINT_DRIFT_BPM);
 }

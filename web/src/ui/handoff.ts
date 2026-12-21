@@ -1,10 +1,6 @@
 import { reducedMotion } from "../motion/reduced";
 
-/**
- * Skeleton handoff. While loading, a shimmering skeleton stands in for the
- * content. To reveal, the shimmer makes one last sweep, and everything it
- * passes over is already the real content: no swap, no flash.
- */
+/** Loading skeleton whose last shimmer sweep reveals the real content. */
 export function reveal(el: HTMLElement): Promise<void> {
   if (el.dataset.state === "shown") return Promise.resolve();
   if (reducedMotion()) {

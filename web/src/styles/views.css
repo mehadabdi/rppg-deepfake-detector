@@ -69,7 +69,7 @@
   min-height: 1.5rem;
 }
 
-/* The measure button: ink when it's a button, a quiet track when it's the bar. */
+/* measure button */
 .progress-button {
   transition: background-color 0.3s var(--ease-out);
 }
@@ -96,7 +96,7 @@
   inset: 0;
   width: 100%;
   height: 100%;
-  /* A mirror, like every front camera: moving left moves you left. */
+  /* mirror */
   transform: scaleX(-1);
 }
 
@@ -613,7 +613,7 @@
   margin: -0.35rem 0 0 -0.35rem;
 }
 
-/* Hit target bigger than the mark. */
+/* bigger hit target */
 .dot::after {
   content: "";
   position: absolute;
@@ -847,7 +847,7 @@
 
 /* ---------- Outside check ---------- */
 
-/* Shares of clips on a 0 to 100% axis, so no chance line. */
+/* 0-100% axis, no chance line */
 .dots--shares .dots__track::before {
   content: none;
 }
@@ -856,7 +856,7 @@
   translate: 0 0;
 }
 
-/* The ring is a size up from the dot, so when the two land on the same spot both still show. */
+/* ring is larger so overlapping marks both show */
 .dots--shares .dot--ring {
   width: 1.05rem;
   height: 1.05rem;

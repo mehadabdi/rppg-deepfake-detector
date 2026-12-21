@@ -4,10 +4,7 @@ import mjs from "onnxruntime-web/ort-wasm-simd-threaded.mjs?url";
 import wasm from "onnxruntime-web/ort-wasm-simd-threaded.wasm?url";
 import { FaceDetector, type Session } from "./detector";
 
-/**
- * Face detection off the main thread. YuNet takes 10-40 ms a frame, which would
- * otherwise make every animation on the page stutter while the camera runs.
- */
+// Face detection runs in a worker so it doesn't block animations.
 
 export type Request =
   | { type: "load"; model: string }
