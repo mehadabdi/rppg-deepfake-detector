@@ -1,6 +1,4 @@
-/** Small numeric helpers shared by the pulse code. */
-
-/** Python's round(): halves go to the even neighbour (round(38.5) == 38). */
+/** Python's round() (half to even). */
 export function roundHalfEven(x: number): number {
   const floor = Math.floor(x);
   const diff = x - floor;
@@ -19,7 +17,7 @@ export function mean(x: ArrayLike<number>, start = 0, end = x.length): number {
   return sum / (end - start);
 }
 
-/** Population standard deviation (numpy's default, ddof=0). */
+/** numpy std, ddof=0 */
 export function std(x: ArrayLike<number>, start = 0, end = x.length): number {
   const m = mean(x, start, end);
   let sum = 0;

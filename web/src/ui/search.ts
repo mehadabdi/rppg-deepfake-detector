@@ -2,10 +2,7 @@ import { Spring, SPRINGS } from "../motion/spring";
 
 const CLOSED = 44;
 
-/**
- * Search expand: the round icon unrolls into a text field (the magnifier rolls
- * as the field runs out from under it) and then slides aside for the text.
- */
+/** Search icon that expands into a text field. */
 export class SearchExpand {
   private readonly toggle: HTMLButtonElement;
   private readonly field: HTMLInputElement;
@@ -57,7 +54,6 @@ export class SearchExpand {
   private draw(t: number): void {
     const full = Math.min(this.width, this.root.parentElement!.clientWidth);
     this.root.style.width = `${CLOSED + (full - CLOSED) * t}px`;
-    // Rolling: the icon turns by the distance the field has run out, then settles upright.
     const rolled = (1 - t) * t * 4;
     this.icon.style.rotate = `${-rolled * 140}deg`;
     this.icon.style.translate = `${-3 * t}px 0`;

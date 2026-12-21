@@ -10,11 +10,7 @@ const FLING: SpringConfig = { stiffness: 60, damping: 12 };
 const TILT_PER_SPEED = 0.018;
 const MAX_TILT = 22;
 
-/**
- * Velocity tilt: a card you drag left (AI) or right (Real). It hangs from the
- * point you grabbed and swings with how fast you're actually moving it, not
- * just how far, so a quick flick tips it and a slow drag barely does.
- */
+/** Swipeable card: left for AI, right for Real. Tilts with drag speed. */
 export class SwipeCard {
   private readonly x: Spring;
   private readonly y: Spring;
@@ -49,7 +45,6 @@ export class SwipeCard {
     return Math.min(160, this.card.offsetWidth * 0.32);
   }
 
-  /** Send the card off to one side, as if flicked. */
   throw(answer: Answer): void {
     if (this.gone) return;
     this.gone = true;

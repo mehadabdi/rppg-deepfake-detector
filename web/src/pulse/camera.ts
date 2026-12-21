@@ -4,20 +4,18 @@ import { regionRects, touches, wallRects, type Landmarks, type Rect, type Region
 import { faceColor, wallColor, type Pixels } from "./sample";
 import { FaceTracker } from "./tracker";
 
-/** The research tracker detects on frames scaled to this width. */
+/** Same detect width as the research code. */
 const DETECT_WIDTH = 480;
-/** How much history to keep. A measurement uses 30 s; the rest is slack. */
 const KEEP_SECONDS = 45;
-/** A detection older than this no longer counts as "the face is there". */
 const STALE_SECONDS = 0.5;
 
 export interface Sample {
   t: number;
   face: RGB;
   walls: [RGB, RGB];
-  /** Whether each wall corner was touched by the (enlarged) face box in this frame. */
+  /** whether the face box touched each wall corner */
   covered: [boolean, boolean];
-  /** Whether the detector actually saw the face recently, rather than the tracker holding its last spot. */
+  /** detector saw the face recently */
   found: boolean;
 }
 
@@ -53,13 +51,27 @@ function cameraError(err: unknown): CameraError {
   return new CameraError("missing", "The camera couldn't start.");
 }
 
+/** Image capture constraints missing from the TS DOM types. */
+interface ImageControls {
+  exposureMode?: string | string[];
+  whiteBalanceMode?: string | string[];
+  focusMode?: string | string[];
+  exposureTime?: number;
+  colorTemperature?: number;
+  focusDistance?: number;
+}
+
+interface FrameMeta {
+  mediaTime: number;
+  captureTime?: number;
+}
+
 function context(canvas: HTMLCanvasElement): CanvasRenderingContext2D {
   const ctx = canvas.getContext("2d", { willReadFrequently: true });
   if (!ctx) throw new CameraError("missing", "This browser can't read camera frames.");
   return ctx;
 }
 
-/** Smallest rectangle around several, kept inside the frame. */
 function union(rects: Rect[], width: number, height: number): Rect {
   let [x0, y0, x1, y1] = [width, height, 0, 0];
   for (const r of rects) {
@@ -77,11 +89,7 @@ function read(ctx: CanvasRenderingContext2D, [x0, y0, x1, y1]: Rect): Pixels {
   return { data: ctx.getImageData(x0, y0, width, height).data, width, height, left: x0, top: y0 };
 }
 
-/**
- * The webcam side of the live demo: frames in, face found and followed, and
- * the mean color of the skin regions and wall corners recorded for every frame.
- * Nothing leaves the page; the detector runs in a worker on this device.
- */
+/** Webcam capture: tracks the face and records skin and wall colors per frame. Runs entirely on-device. */
 export class PulseCamera {
   readonly samples: Sample[] = [];
   onFrame: ((view: FrameView) => void) | null = null;
@@ -93,6 +101,9 @@ export class PulseCamera {
   private lastSeen = -Infinity;
   private nextId = 0;
   private closed = false;
+  // picked on the first frame so clocks never mix
+  private clock: "capture" | "media" | "page" | null = null;
+  private lastT = -Infinity;
 
   private constructor(
     private readonly video: HTMLVideoElement,
@@ -108,7 +119,6 @@ export class PulseCamera {
     this.schedule();
   }
 
-  /** Ask for the camera and load the face detector, in parallel. */
   static async open(video: HTMLVideoElement, modelUrl: string): Promise<PulseCamera> {
     if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
       throw new CameraError("insecure", "The camera needs a secure (https) page.");
@@ -126,7 +136,13 @@ export class PulseCamera {
     try {
       stream = await navigator.mediaDevices.getUserMedia({
         audio: false,
-        video: { facingMode: "user", width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 30 } },
+        video: {
+          facingMode: "user",
+          width: { ideal: 640 },
+          height: { ideal: 480 },
+          frameRate: { ideal: 30 },
+          resizeMode: "none",
+        } as MediaTrackConstraints,
       });
     } catch (err) {
       worker.terminate();
@@ -153,7 +169,51 @@ export class PulseCamera {
     this.video.srcObject = null;
   }
 
-  /** Samples recorded at or after time `t` (seconds on the camera's clock). */
+  /** Lock exposure, white balance and focus where supported (mostly Chrome). Auto adjustments drown out the pulse. */
+  async lockSettings(): Promise<void> {
+    const track = this.stream.getVideoTracks()[0];
+    if (!track?.getCapabilities) return;
+    const caps = track.getCapabilities() as MediaTrackCapabilities & ImageControls;
+    const now = track.getSettings() as MediaTrackSettings & ImageControls;
+    const can = (modes: string | string[] | undefined) => (Array.isArray(modes) ? modes.includes("manual") : modes === "manual");
+    const lock: ImageControls = {};
+    if (can(caps.exposureMode)) {
+      lock.exposureMode = "manual";
+      if (now.exposureTime !== undefined) lock.exposureTime = now.exposureTime;
+    }
+    if (can(caps.whiteBalanceMode)) {
+      lock.whiteBalanceMode = "manual";
+      if (now.colorTemperature !== undefined) lock.colorTemperature = now.colorTemperature;
+    }
+    if (can(caps.focusMode)) {
+      lock.focusMode = "manual";
+      if (now.focusDistance !== undefined) lock.focusDistance = now.focusDistance;
+    }
+    // one at a time so one failure doesn't block the rest
+    for (const [key, mode] of [["exposureMode", "exposureTime"], ["whiteBalanceMode", "colorTemperature"], ["focusMode", "focusDistance"]] as const) {
+      if (!lock[key]) continue;
+      const one: ImageControls = { [key]: "manual" };
+      if (lock[mode] !== undefined) one[mode] = lock[mode];
+      try {
+        await track.applyConstraints({ advanced: [one as MediaTrackConstraintSet] });
+      } catch {
+        // unsupported, leave on auto
+      }
+    }
+  }
+
+  unlockSettings(): void {
+    const track = this.stream.getVideoTracks()[0];
+    if (!track?.getCapabilities || this.closed) return;
+    const caps = track.getCapabilities() as MediaTrackCapabilities & ImageControls;
+    const auto: ImageControls = {};
+    const has = (modes: string | string[] | undefined) => Array.isArray(modes) && modes.includes("continuous");
+    if (has(caps.exposureMode)) auto.exposureMode = "continuous";
+    if (has(caps.whiteBalanceMode)) auto.whiteBalanceMode = "continuous";
+    if (has(caps.focusMode)) auto.focusMode = "continuous";
+    if (Object.keys(auto).length) track.applyConstraints({ advanced: [auto as MediaTrackConstraintSet] }).catch(() => {});
+  }
+
   since(t: number): Sample[] {
     let i = this.samples.length;
     while (i > 0 && this.samples[i - 1].t >= t) i--;
@@ -167,10 +227,10 @@ export class PulseCamera {
   private schedule(): void {
     if (this.closed) return;
     const video = this.video as HTMLVideoElement & {
-      requestVideoFrameCallback?: (cb: (now: number, meta: { mediaTime: number }) => void) => number;
+      requestVideoFrameCallback?: (cb: (now: number, meta: FrameMeta) => void) => number;
     };
     if (video.requestVideoFrameCallback) {
-      video.requestVideoFrameCallback((now, meta) => this.frame(meta.mediaTime > 0 ? meta.mediaTime : now / 1000));
+      video.requestVideoFrameCallback((now, meta) => this.frame(this.frameTime(now, meta)));
     } else {
       let last = -1;
       const poll = () => {
@@ -184,9 +244,22 @@ export class PulseCamera {
     }
   }
 
+  /** Frame time in seconds: capture time if available, else media time, else page clock. */
+  private frameTime(now: number, meta: FrameMeta): number {
+    if (!this.clock) {
+      this.clock = meta.captureTime && meta.captureTime > 0 ? "capture" : meta.mediaTime > 0 ? "media" : "page";
+    }
+    // NaN = skip the frame
+    if (this.clock === "capture") return meta.captureTime ? meta.captureTime / 1000 : NaN;
+    if (this.clock === "media") return meta.mediaTime > 0 ? meta.mediaTime : NaN;
+    return now / 1000;
+  }
+
   private frame(t: number): void {
     const { videoWidth: width, videoHeight: height } = this.video;
-    if (width && height) {
+    // drop duplicate or out-of-order frames
+    if (width && height && t > this.lastT) {
+      this.lastT = t;
       this.capture(t, width, height);
     }
     this.schedule();

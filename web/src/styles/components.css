@@ -29,7 +29,7 @@
   color: var(--ink);
 }
 
-/* A copy of the labels in paper color on an ink pill, clipped to where the pill is. */
+/* labels clipped to the pill */
 .tabs__ink {
   position: absolute;
   inset: 0;
@@ -197,7 +197,7 @@
   position: relative;
 }
 
-/* The label flips to paper color exactly where the fill has risen past it. */
+/* label color flips where the fill passes */
 .hold__label--over {
   position: absolute;
   inset: 0;
@@ -272,7 +272,7 @@
   width: 70%;
 }
 
-/* While revealing, the last sweep rides the edge between skeleton and content. */
+/* reveal sweep */
 .handoff[data-state="revealing"] .skeleton-bar {
   animation: none;
   background:

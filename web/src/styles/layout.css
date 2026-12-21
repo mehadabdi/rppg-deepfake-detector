@@ -19,7 +19,7 @@
   text-decoration: none;
 }
 
-/* The dot beats along with a heartbeat once one is found, and sits still otherwise. */
+/* beats with the heart once found */
 .wordmark__dot {
   width: 0.55rem;
   height: 0.55rem;

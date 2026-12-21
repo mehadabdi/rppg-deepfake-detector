@@ -5,14 +5,13 @@ import { pos, type RGB } from "./pos";
 import { frameRate, resample } from "./resample";
 import { PULSE_BAND } from "./spectrum";
 
-/** A corner the face touched in more frames than this is left out, as in the research code. */
+/** Skip corners the face covers in >10% of frames (as in the research code). */
 const OVERLAP_LIMIT = 0.1;
 
 export interface Reading {
   face: HeartRate;
-  /** The wall corners' rate, or null when the face covered both. */
+  /** null when the face covered both corners */
   wallBpm: number | null;
-  /** Share of frames where the detector saw the face. */
   faceShare: number;
   fps: number;
   seconds: number;
@@ -25,7 +24,7 @@ function even(samples: Sample[], pick: (s: Sample) => RGB): { rgb: RGB[]; fps: n
   return { rgb: resample(times, samples.map(pick), times[0], fps, count), fps };
 }
 
-/** Heart rate of the face, and of the wall as a check on the light, over a run of samples. */
+/** Face heart rate, plus wall rate as a lighting check. */
 export function read(samples: Sample[]): Reading | null {
   if (samples.length < 2) return null;
   const seconds = samples[samples.length - 1].t - samples[0].t;
@@ -46,7 +45,7 @@ export function read(samples: Sample[]): Reading | null {
   return { face, wallBpm, faceShare, fps, seconds };
 }
 
-/** The band-passed pulse over a run of samples, on an even grid, for drawing and for beats. */
+/** Band-passed pulse on an even grid. */
 export function wave(samples: Sample[]): { values: Float64Array; fps: number; end: number } | null {
   if (samples.length < 2) return null;
   const { rgb, fps } = even(samples, (s) => s.face);

@@ -1,9 +1,9 @@
 import { fft } from "./fft";
 
-/** Where a resting or lightly active heart rate can be: 0.7-3 Hz, 42-180 BPM. */
+/** 42-180 BPM */
 export const PULSE_BAND: readonly [number, number] = [0.7, 3.0];
 
-/** Spectra are zero-padded to at least this many points for a smooth peak. */
+/** Zero-pad length. */
 const MIN_POINTS = 4096;
 
 export interface Spectrum {
@@ -11,11 +11,7 @@ export interface Spectrum {
   power: Float64Array;
 }
 
-/**
- * Hann-window periodogram with density scaling, matching
- * scipy.signal.periodogram(x, fs, window="hann", nfft=4096, detrend=False),
- * which is what the research code calls.
- */
+/** Same as scipy.signal.periodogram(x, fs, window="hann", nfft=4096, detrend=False). */
 export function periodogram(x: ArrayLike<number>, fps: number): Spectrum {
   const n = x.length;
   let size = MIN_POINTS;
@@ -25,7 +21,7 @@ export function periodogram(x: ArrayLike<number>, fps: number): Spectrum {
   const im = new Float64Array(size);
   let windowEnergy = 0;
   for (let i = 0; i < n; i++) {
-    // The periodic Hann window, as scipy uses for spectral estimates.
+    // periodic Hann
     const w = 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / n);
     re[i] = x[i] * w;
     windowEnergy += w * w;
@@ -49,7 +45,6 @@ function inBand(f: number, band: readonly [number, number]): boolean {
   return f >= band[0] && f <= band[1];
 }
 
-/** Frequency of the highest point inside the band. */
 export function peakHz({ freqs, power }: Spectrum, band = PULSE_BAND): number {
   let best = -1;
   for (let k = 0; k < freqs.length; k++) {
@@ -58,10 +53,7 @@ export function peakHz({ freqs, power }: Spectrum, band = PULSE_BAND): number {
   return freqs[best];
 }
 
-/**
- * SNR from de Haan & Jeanne (2013): power within 0.1 Hz of the peak and 0.2 Hz
- * of its first harmonic, against the rest of the band, in dB.
- */
+/** SNR in dB (de Haan & Jeanne, 2013). */
 export function snrDb(spectrum: Spectrum, band = PULSE_BAND): number {
   const { freqs, power } = spectrum;
   const top = peakHz(spectrum, band);

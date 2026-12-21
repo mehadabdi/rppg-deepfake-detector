@@ -1,15 +1,9 @@
 import { Spring, SPRINGS, type SpringConfig } from "../motion/spring";
 
-/** The edge that trails behind follows on a softer spring than the one in front. */
+/** Trailing edge uses a softer spring. */
 const TRAILING: SpringConfig = { stiffness: 170, damping: 22 };
 
-/**
- * Tab pill glide. An ink pill sits behind the current item; when it moves,
- * the edge in front goes first and the back edge catches up, so the pill
- * stretches on the way and lands at the new item's width. The labels on the
- * pill are a paper-colored copy clipped to it, so each word changes color
- * exactly where the pill passes over it.
- */
+/** Tab bar with a pill that stretches between items. */
 export class PillTabs {
   readonly items: HTMLElement[];
   private readonly ink: HTMLElement;

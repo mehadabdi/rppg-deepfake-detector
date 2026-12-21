@@ -19,7 +19,6 @@ function fit(canvas: HTMLCanvasElement): CanvasRenderingContext2D {
   return ctx;
 }
 
-/** The pulse as a strip chart: the last few seconds, newest on the right. */
 export class StripChart {
   private scale = 0;
 
@@ -35,7 +34,7 @@ export class StripChart {
     let sum = 0;
     for (let i = 0; i < values.length; i++) sum += values[i] * values[i];
     const spread = 3 * Math.sqrt(sum / values.length) || 1;
-    // Ease the vertical scale so the trace doesn't jump in size every frame.
+    // smooth the y scale
     this.scale = this.scale ? this.scale + (spread - this.scale) * 0.08 : spread;
 
     ctx.beginPath();
@@ -61,7 +60,6 @@ export class StripChart {
 const MIN_BPM = 40;
 const MAX_BPM = 180;
 
-/** Power against heart rate, with the strongest rhythm marked. */
 export class SpectrumChart {
   constructor(private readonly canvas: HTMLCanvasElement) {}
 

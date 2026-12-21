@@ -2,11 +2,7 @@ import { Spring, SPRINGS } from "../motion/spring";
 
 const BAR_HEIGHT = 10;
 
-/**
- * Button to progress: the button itself turns into the progress bar (it
- * stretches to full width and thins out while its label fades), fills up,
- * and then turns back into a button with a new label.
- */
+/** A button that turns into its own progress bar, then back. */
 export class ProgressButton {
   private readonly label: HTMLElement;
   private readonly fill: HTMLElement;
@@ -24,7 +20,6 @@ export class ProgressButton {
     return this.morph.target === 1;
   }
 
-  /** Become the bar. */
   start(ariaLabel: string): void {
     this.measure();
     this.button.classList.add("is-bar");
@@ -37,7 +32,6 @@ export class ProgressButton {
     this.fill.style.setProperty("--progress", String(Math.min(1, Math.max(0, p))));
   }
 
-  /** Turn back into a button that says `text`. */
   finish(text: string): void {
     this.label.textContent = text;
     this.button.removeAttribute("aria-label");

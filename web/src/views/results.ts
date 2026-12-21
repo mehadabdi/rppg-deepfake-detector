@@ -6,11 +6,10 @@ import { reducedMotion } from "../motion/reduced";
 type Detector = (typeof data.part2.detectors)[number];
 type Generator = (typeof data.part2.generators)[number];
 
-/** The outside check, as export_results.py writes it: null until it has been scored. */
+/** From export_results.py. null until scored. */
 interface OutsideCheck {
   n: { generated: number; real: number };
   q1_pass: { generated: number; real: number };
-  /** How many clips of each kind the detector called AI. */
   detectors: { key: string; label: string; generated: number; real: number }[];
   generators: { name: string; n: number; called: Record<string, number> }[];
 }
@@ -21,7 +20,6 @@ const AXIS = { min: 0.2, max: 1 };
 
 const pct = (x: number) => `${Math.round(x * 100)}%`;
 const at = (auc: number) => `${(((auc - AXIS.min) / (AXIS.max - AXIS.min)) * 100).toFixed(2)}%`;
-/** Where a share of clips sits on a 0 to 100% axis. */
 const along = (share: number) => `${(share * 100).toFixed(2)}%`;
 const range = ([lo, hi]: number[]) => `${lo.toFixed(2)} to ${hi.toFixed(2)}`;
 
@@ -40,7 +38,6 @@ function axis(): string {
   return html`<div class="dots__row dots__row--axis"><span></span><div class="dots__axis">${ticks.join("")}</div></div>`;
 }
 
-/** One marker at a position along its axis, with what it stands for in words for the tooltip. */
 function mark(shape: "solid" | "ring" | "diamond", left: string, label: string): string {
   return html`<span class="dot dot--${shape}" style="left:${left}" data-tip="${escape(label)}"></span>`;
 }
@@ -194,10 +191,7 @@ function shareAxis(): string {
   return html`<div class="dots__row dots__row--axis"><span></span><div class="dots__axis">${ticks.join("")}</div></div>`;
 }
 
-/**
- * One row per detector: the share of AI clips it called AI (dot) and of real clips (ring).
- * The lead row also carries both numbers, on the outer side of each mark.
- */
+/** Dot = AI clips flagged, ring = real clips flagged. */
 function outsideRows(check: OutsideCheck): string {
   const { generated: nAi, real: nReal } = check.n;
   return check.detectors
@@ -231,7 +225,6 @@ function countRow(label: string, k: number, n: number, kind: "ai" | "real"): str
     </div>`;
 }
 
-/** The rhythm detector by generator, most caught first, above its rate on real clips. */
 function caughtRows(check: OutsideCheck): string {
   const rhythm = check.detectors.find((d) => d.key === "rhythm")!;
   const rows = [...check.generators]
@@ -320,7 +313,6 @@ function outside(): string {
     ${outsideTables(check)}`;
 }
 
-/** Hover or tap a marker to read its value. */
 function tooltips(root: HTMLElement): void {
   const tip = document.createElement("div");
   tip.className = "tip";

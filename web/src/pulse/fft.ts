@@ -1,7 +1,4 @@
-/**
- * In-place radix-2 FFT. The spectra here are a few thousand points and are
- * computed twice a second, so a plain iterative version is plenty.
- */
+/** In-place radix-2 FFT. */
 export function fft(re: Float64Array, im: Float64Array): void {
   const n = re.length;
   if (n !== im.length || n === 0 || (n & (n - 1)) !== 0) {

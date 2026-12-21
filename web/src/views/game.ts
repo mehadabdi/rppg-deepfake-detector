@@ -7,21 +7,19 @@ import { HoldButton } from "../ui/hold";
 interface Clip {
   src: string;
   truth: Answer;
-  /** For AI clips, the generator that made it. */
+  /** AI clips only */
   generator: string | null;
   credit: string;
-  /** The rhythm detector's score for these same 4 seconds, 0 to 1. At 0.5 or more it called the clip AI. */
+  /** Rhythm detector score, 0-1. >= 0.5 means AI. */
   detector: number | null;
 }
 
-/** Whether the detector called the clip right, or null if it has no score for it. */
 function detectorRight(clip: Clip): boolean | null {
   return clip.detector === null ? null : clip.detector >= 0.5 === (clip.truth === "ai");
 }
 
 const ROUNDS = 10;
 
-/** How the rhythm detector did on every clip of the outside check, for scale: these clips were picked to be hard by eye. */
 function overall(): string {
   const check = results.external as { n: { generated: number; real: number }; detectors: { key: string; generated: number; real: number }[] } | null;
   const rhythm = check?.detectors.find((d) => d.key === "rhythm");
@@ -106,7 +104,6 @@ export function game(root: HTMLElement) {
     detail.className = "reveal__detail";
     detail.textContent = `${right ? "You got it." : "Not this one."} ${clip.credit}.${detector}`;
     revealText.append(verdict, detail);
-    // Let the card fly off before the next one takes its place.
     setTimeout(() => {
       index++;
       holds.forEach((h) => (h.button.disabled = false));

@@ -2,10 +2,7 @@ import type { RGB } from "./pos";
 import { REGIONS, type Rect, type Region } from "./regions";
 import { paddedSize } from "./yunet";
 
-/**
- * Pixels the way a canvas hands them out: RGBA, row by row. They may be a crop
- * of a bigger frame, in which case `left` and `top` say where the crop starts.
- */
+/** RGBA pixels, optionally a crop starting at (left, top). */
 export interface Pixels {
   data: Uint8ClampedArray | Uint8Array;
   width: number;
@@ -38,27 +35,20 @@ function meanOf(sum: Sum): RGB | null {
   return sum.count > 0 ? [sum.r / sum.count, sum.g / sum.count, sum.b / sum.count] : null;
 }
 
-/**
- * The face trace for one frame: all seven skin regions pooled, each weighted by
- * its pixel count, as rppg.clips does for its "face" trace.
- */
+/** Mean color of the seven skin regions pooled (rppg.clips "face" trace). */
 export function faceColor(px: Pixels, rects: Record<Region, Rect>): RGB | null {
   const sum: Sum = { r: 0, g: 0, b: 0, count: 0 };
   for (const name of REGIONS) sumRect(px, rects[name], sum);
   return meanOf(sum);
 }
 
-/** Mean color of the given wall patches pooled together, or null if there are none. */
 export function wallColor(px: Pixels, patches: readonly Rect[]): RGB | null {
   const sum: Sum = { r: 0, g: 0, b: 0, count: 0 };
   for (const rect of patches) sumRect(px, rect, sum);
   return meanOf(sum);
 }
 
-/**
- * The detector's input: the frame as planar float BGR (OpenCV's blobFromImage
- * of a BGR image, no scaling), padded with black to multiples of 32.
- */
+/** Planar float BGR padded to multiples of 32, like cv2.dnn.blobFromImage. */
 export function detectorInput(px: Pixels): { tensor: Float32Array; width: number; height: number } {
   const [width, height] = paddedSize(px.width, px.height);
   const plane = width * height;

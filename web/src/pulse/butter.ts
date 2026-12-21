@@ -1,8 +1,4 @@
-/**
- * Butterworth band-pass design and zero-phase filtering, ported from
- * scipy.signal (butter, lfilter_zi, filtfilt) so the browser filters a trace
- * exactly the way the research code does.
- */
+// Port of scipy.signal butter, lfilter_zi and filtfilt.
 
 interface Complex {
   re: number;
@@ -20,7 +16,6 @@ function divided(a: Complex, b: Complex): Complex {
   return complex((a.re * b.re + a.im * b.im) / d, (a.im * b.re - a.re * b.im) / d);
 }
 
-/** Principal square root. Either branch works below, since both roots get used. */
 function root(a: Complex): Complex {
   const r = Math.hypot(a.re, a.im);
   const re = Math.sqrt(Math.max(0, (r + a.re) / 2));
@@ -28,7 +23,7 @@ function root(a: Complex): Complex {
   return complex(re, a.im < 0 ? -im : im);
 }
 
-/** Coefficients of the monic polynomial with these roots (numpy.poly), real part only. */
+/** numpy.poly, real part */
 function polynomial(roots: Complex[]): number[] {
   let coeffs: Complex[] = [complex(1)];
   for (const r of roots) {
@@ -45,10 +40,7 @@ export interface Filter {
   a: number[];
 }
 
-/**
- * Digital Butterworth band-pass of the given order between `low` and `high` Hz,
- * the same coefficients as scipy.signal.butter(order, [low, high] / nyquist, "band").
- */
+/** scipy.signal.butter(order, [low, high] / nyquist, "band") */
 export function butterBandpass(order: number, low: number, high: number, fps: number): Filter {
   const nyquist = fps / 2;
   const fs = 2; // scipy designs in normalised frequency, with fs = 2
@@ -56,14 +48,14 @@ export function butterBandpass(order: number, low: number, high: number, fps: nu
   const bandwidth = warped[1] - warped[0];
   const center = Math.sqrt(warped[0] * warped[1]);
 
-  // Analog prototype: poles on the left half of the unit circle, no zeros.
+  // analog prototype
   const prototype: Complex[] = [];
   for (let m = -order + 1; m < order; m += 2) {
     const angle = (Math.PI * m) / (2 * order);
     prototype.push(complex(-Math.cos(angle), -Math.sin(angle)));
   }
 
-  // Low-pass to band-pass: each pole splits in two, and `order` zeros land at s = 0.
+  // lowpass -> bandpass
   const poles: Complex[] = [];
   const lowpass = prototype.map((p) => scaled(p, bandwidth / 2));
   for (const p of lowpass) poles.push(plus(p, root(minus(times(p, p), complex(center * center)))));
@@ -71,7 +63,7 @@ export function butterBandpass(order: number, low: number, high: number, fps: nu
   const zeros: Complex[] = Array.from({ length: order }, () => complex(0));
   let gain = bandwidth ** order;
 
-  // Bilinear transform to the z-plane.
+  // bilinear transform
   const fs2 = complex(2 * fs);
   const zPoles = poles.map((p) => divided(plus(fs2, p), minus(fs2, p)));
   const zZeros = [
@@ -87,7 +79,7 @@ export function butterBandpass(order: number, low: number, high: number, fps: nu
   return { b: polynomial(zZeros).map((c) => c * gain), a: polynomial(zPoles) };
 }
 
-/** Direct form II transposed, with an initial state (scipy.signal.lfilter). */
+/** scipy.signal.lfilter with initial state */
 function lfilter({ b, a }: Filter, x: ArrayLike<number>, state: number[]): Float64Array {
   const order = a.length - 1;
   const z = state.slice();
@@ -102,7 +94,7 @@ function lfilter({ b, a }: Filter, x: ArrayLike<number>, state: number[]): Float
   return y;
 }
 
-/** Solve A x = y by Gaussian elimination with partial pivoting (A is tiny here). */
+/** Gaussian elimination, partial pivoting. */
 function solve(A: number[][], y: number[]): number[] {
   const n = y.length;
   const m = A.map((row, i) => [...row, y[i]]);
@@ -124,20 +116,17 @@ function solve(A: number[][], y: number[]): number[] {
   return x;
 }
 
-/** The state that makes the filter's step response start in steady state (scipy.signal.lfilter_zi). */
+/** scipy.signal.lfilter_zi */
 function steadyState({ b, a }: Filter): number[] {
   const n = a.length - 1;
-  // I - companion(a).T, written out: a's tail runs down the first column, -1 sits above the diagonal.
+  // I - companion(a).T
   const A = Array.from({ length: n }, (_, i) =>
     Array.from({ length: n }, (_, j) => (i === j ? 1 : 0) + (j === 0 ? a[i + 1] : 0) - (j === i + 1 ? 1 : 0)),
   );
   return solve(A, b.slice(1).map((bi, i) => bi - a[i + 1] * b[0]));
 }
 
-/**
- * Zero-phase filtering: forward, then backward, after extending both ends by an
- * odd reflection of 3 x (filter length) samples (scipy.signal.filtfilt defaults).
- */
+/** scipy.signal.filtfilt with default padding. */
 export function filtfilt(filter: Filter, x: ArrayLike<number>): Float64Array {
   const n = x.length;
   const edge = 3 * Math.max(filter.a.length, filter.b.length);
@@ -160,7 +149,7 @@ export function filtfilt(filter: Filter, x: ArrayLike<number>): Float64Array {
 
 const designs = new Map<string, Filter>();
 
-/** The research code's band-pass: order 3, zero phase. Designs are cached per frame rate. */
+/** Order-3 zero-phase band-pass, cached per fps. */
 export function bandpass(x: ArrayLike<number>, fps: number, low: number, high: number): Float64Array {
   const key = `${fps}:${low}:${high}`;
   let filter = designs.get(key);

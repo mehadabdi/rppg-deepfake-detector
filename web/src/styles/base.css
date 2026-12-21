@@ -74,7 +74,7 @@ a {
   white-space: nowrap;
 }
 
-/* Paper with an ECG grid: used only where something is measured. */
+/* ECG grid background */
 .chart-paper {
   background-color: #fff;
   background-image:
