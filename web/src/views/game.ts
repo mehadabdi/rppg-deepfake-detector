@@ -3,6 +3,10 @@ import results from "../data/results.json";
 import { type Answer, SwipeCard } from "../ui/deck";
 import { conceal, reveal } from "../ui/handoff";
 import { HoldButton } from "../ui/hold";
+import { share } from "../ui/share";
+import { pickRound } from "./round";
+
+const GAME_URL = "https://pulsechecks.app/#game";
 
 interface Clip {
   src: string;
@@ -18,23 +22,19 @@ function detectorRight(clip: Clip): boolean | null {
   return clip.detector === null ? null : clip.detector >= 0.5 === (clip.truth === "ai");
 }
 
-const ROUNDS = 10;
+/** How the detector did on the same clips. */
+function versus(score: number, round: Clip[]): string {
+  const detector = round.filter((clip) => detectorRight(clip)).length;
+  if (score > detector) return `You beat the detector. It got ${detector}.`;
+  return score === detector ? "The detector got the same." : `The detector got ${detector}.`;
+}
 
 function overall(): string {
   const check = results.external as { n: { generated: number; real: number }; detectors: { key: string; generated: number; real: number }[] } | null;
   const rhythm = check?.detectors.find((d) => d.key === "rhythm");
   if (!check || !rhythm) return "";
   const pct = (k: number, n: number) => `${Math.round((k / n) * 100)}%`;
-  return ` Across all ${check.n.generated + check.n.real} clips it was tested on, it caught ${pct(rhythm.generated, check.n.generated)} of the AI ones and wrongly flagged ${pct(rhythm.real, check.n.real)} of the real ones.`;
-}
-
-function shuffled<T>(items: readonly T[]): T[] {
-  const out = [...items];
-  for (let i = out.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [out[i], out[j]] = [out[j], out[i]];
-  }
-  return out;
+  return ` Across all ${check.n.generated + check.n.real} clips it was tested on, the detector caught ${pct(rhythm.generated, check.n.generated)} of the AI ones and wrongly flagged ${pct(rhythm.real, check.n.real)} of the real ones.`;
 }
 
 /** A card and the clip it's showing. */
@@ -70,11 +70,14 @@ export function game(root: HTMLElement) {
   const revealBox = root.querySelector<HTMLElement>(".game__reveal")!;
   const revealText = root.querySelector<HTMLElement>("[data-reveal]")!;
   const choices = root.querySelector<HTMLElement>(".game__choices")!;
+  const why = root.querySelector<HTMLElement>(".game__why")!;
   const holds = [...root.querySelectorAll<HTMLButtonElement>(".hold")].map(
     (button) => new HoldButton(button, () => front.swipe.throw(button.dataset.answer as Answer)),
   );
 
   let round: Clip[] = [];
+  /** every clip dealt so far, oldest first */
+  const seen: string[] = [];
   let index = 0;
   let score = 0;
   let open = false;
@@ -138,7 +141,8 @@ export function game(root: HTMLElement) {
     if (right) score++;
     holds.forEach((h) => (h.button.disabled = true));
     conceal(revealBox);
-    const truth = clip.truth === "real" ? "Real" : `AI, made with ${clip.generator}`;
+    // the next clip is up by the time this shows, so say which one it's about
+    const truth = `Clip ${index + 1} was ${clip.truth === "real" ? "real" : `AI, made with ${clip.generator}`}.`;
     const detector =
       clip.detector === null
         ? ""
@@ -164,24 +168,36 @@ export function game(root: HTMLElement) {
     load(front, null);
     count.textContent = "";
     choices.hidden = true;
-    const detector = round.every((clip) => clip.detector !== null)
-      ? `The detector got ${round.filter((clip) => detectorRight(clip)).length} of the same ${round.length}. These clips were picked to be hard to judge by eye.${overall()} `
-      : "";
+    why.hidden = false;
     const end = document.createElement("div");
     end.className = "game__final";
     end.innerHTML = `
       <p class="game__score">You got ${score} of ${round.length}.</p>
-      <p class="reveal__detail">${detector}<a href="#how">How it works</a> explains what it looks for.</p>
-      <button class="button" type="button">Play again</button>`;
-    end.querySelector("button")!.addEventListener("click", start);
+      <p class="reveal__detail">${versus(score, round)}</p>
+      <div class="game__next">
+        <button class="button" type="button" data-share>Share my score</button>
+        <button class="button button--quiet" type="button" data-again>Play again</button>
+      </div>
+      <p class="game__copied" role="status"></p>
+      <p class="reveal__detail">These clips were picked to be hard to judge by eye.${overall()} <a href="#how">How it works</a> explains what it looks for.</p>`;
+    const copied = end.querySelector<HTMLElement>(".game__copied")!;
+    const text = `I got ${score}/${round.length} on Real or AI. Can you ${score === round.length ? "match" : "beat"} me?`;
+    end.querySelector("[data-share]")!.addEventListener("click", async () => {
+      const result = await share(text, GAME_URL);
+      if (result === "copied") copied.textContent = "Copied. Paste it in a comment or a message.";
+      if (result === "failed") copied.textContent = `${text} ${GAME_URL}`;
+    });
+    end.querySelector("[data-again]")!.addEventListener("click", start);
     deck.replaceChildren(end);
   }
 
   function start(): void {
-    round = shuffled(clips as Clip[]).slice(0, ROUNDS);
+    round = pickRound(clips as Clip[], seen);
+    seen.push(...round.map((clip) => clip.src));
     index = 0;
     score = 0;
     choices.hidden = false;
+    why.hidden = true;
     revealBox.dataset.state = "idle";
     deck.replaceChildren(front.card, back.card);
     deal();

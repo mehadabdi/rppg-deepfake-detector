@@ -1,3 +1,4 @@
+import { finePointer, reducedMotion } from "../motion/reduced";
 import { inView, read, wave, type Mode } from "../pulse/analysis";
 import { BeatFinder } from "../pulse/beats";
 import { PulseCamera, type FrameView } from "../pulse/camera";
@@ -83,6 +84,7 @@ export function live(root: HTMLElement, dot: HTMLElement) {
   const statusBox = $<HTMLElement>(".readout__status");
   const statusText = $<HTMLElement>("[data-status]");
   const stopButton = $<HTMLButtonElement>('[data-action="stop"]');
+  const gameLink = $<HTMLElement>(".live__game");
 
   const measure = new ProgressButton($<HTMLButtonElement>('[data-action="measure"]'));
   magnetic(measure.button, $(".progress-button__label"));
@@ -116,8 +118,13 @@ export function live(root: HTMLElement, dot: HTMLElement) {
     bpmLine.dataset.tone = tone;
   };
 
+  const offerGame = () => {
+    gameLink.hidden = false;
+  };
+
   const resetResult = () => {
     done = false;
+    gameLink.hidden = true;
     beats = null;
     mode = "color";
     amplify.set(false);
@@ -135,6 +142,7 @@ export function live(root: HTMLElement, dot: HTMLElement) {
       camera = await PulseCamera.open(video, MODEL);
     } catch (err) {
       say(err instanceof Error ? err.message : "The camera couldn't start.");
+      offerGame();
       await reveal(statusBox);
       return false;
     } finally {
@@ -236,7 +244,7 @@ export function live(root: HTMLElement, dot: HTMLElement) {
       showBpm(null, "idle");
       say(MISSED);
       heart.fill(0.3);
-      measure.finish("Try again");
+      measure.finish("Try again", offerGame);
       return;
     }
     const { bpm } = reading.face;
@@ -252,7 +260,7 @@ export function live(root: HTMLElement, dot: HTMLElement) {
     amplify.disabled = false;
     amplify.set(true);
     boxes.set(false); // so the boxes don't cover the face it's about to show
-    measure.finish("Measure again");
+    measure.finish("Measure again", offerGame);
   }
 
   function frame(view: FrameView): void {
@@ -331,6 +339,8 @@ export function live(root: HTMLElement, dot: HTMLElement) {
   measure.button.addEventListener("click", async () => {
     if (session) return cancel();
     if (opening) return;
+    // on a phone, bring the face, the bar and the number onto one screen
+    if (!finePointer()) stage.scrollIntoView({ behavior: reducedMotion() ? "auto" : "smooth" });
     if (!camera && !(await open())) return;
     start();
   });

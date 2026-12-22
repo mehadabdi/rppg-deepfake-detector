@@ -57,21 +57,14 @@
           <p class="stage__badge" hidden>Amplified about <span data-gain>100</span>×</p>
         </div>
 
-        <div class="live__switches">
-          <button class="toggle" type="button" role="switch" aria-checked="true" data-switch="boxes">
-            <span class="toggle__track"><span class="toggle__knob"></span></span>Face boxes
-          </button>
-          <button class="toggle" type="button" role="switch" aria-checked="false" data-switch="amplify" disabled>
-            <span class="toggle__track"><span class="toggle__knob"></span></span>Amplify
-          </button>
-          <button class="explain" type="button" aria-expanded="false" aria-controls="explain-amplify">What does amplify do?</button>
-        </div>
-
         <div class="live__actions">
-          <button class="button progress-button" type="button" data-action="measure">
-            <span class="progress-button__fill"></span>
-            <span class="progress-button__label">Find my heartbeat</span>
-          </button>
+          <div class="live__buttons">
+            <button class="button progress-button" type="button" data-action="measure">
+              <span class="progress-button__fill"></span>
+              <span class="progress-button__label">Find my heartbeat</span>
+            </button>
+            <a class="button button--quiet live__game" href="#game" hidden>Play Real or AI</a>
+          </div>
           <p class="live__note">It runs in your browser. Your video never leaves your device.</p>
         </div>
 
@@ -87,6 +80,16 @@
               </div>
             </div>
           </div>
+        </div>
+
+        <div class="live__switches">
+          <button class="toggle" type="button" role="switch" aria-checked="true" data-switch="boxes">
+            <span class="toggle__track"><span class="toggle__knob"></span></span>Face boxes
+          </button>
+          <button class="toggle" type="button" role="switch" aria-checked="false" data-switch="amplify" disabled>
+            <span class="toggle__track"><span class="toggle__knob"></span></span>Amplify
+          </button>
+          <button class="explain" type="button" aria-expanded="false" aria-controls="explain-amplify">What does amplify do?</button>
         </div>
 
         <figure class="live__trace chart">
@@ -138,6 +141,22 @@
             </div>
           </div>
         </div>
+
+        <aside class="game__why" aria-labelledby="why-title" hidden>
+          <h2 id="why-title">Why it matters</h2>
+          <p>
+            An ad works by making you trust the person in it. If a mother says a medicine helped her child and that
+            mother doesn't exist, nobody was helped.
+          </p>
+          <p>
+            It's already hurting people. One woman
+            <a href="https://moneywise.com/news/this-woman-fell-for-a-deepfake-of-her-doctor-and-lost-300-protect-yourself-from-a-wave-of-ai-generated-medical-scams" target="_blank" rel="noopener">paid $300 for a cream</a>
+            because she saw a video of her own doctor recommending it. The video was a deepfake. In Hong Kong, a finance
+            worker <a href="https://www.cfodive.com/news/scammers-siphon-25m-engineering-firm-arup-via-ai-deepfake-cfo/716501/" target="_blank" rel="noopener">sent scammers about $25 million</a>
+            after a video call with the company's CFO. The CFO was a deepfake too.
+          </p>
+          <p>In this game you knew some of the clips were fake. Online, nobody tells you.</p>
+        </aside>
       </section>
 
       <!-- How it works -->
@@ -256,7 +275,7 @@
       <div>
         <p>
           AI clips: the Netherlands Forensic Institute's synthetic portrait videos (CC BY-SA 4.0), cut to their first
-          4 seconds and resized. Real clips: Pexels. Face detector: YuNet, from OpenCV Zoo.
+          4 seconds, cropped and resized. Real clips: Pexels. Face detector: YuNet, from OpenCV Zoo.
         </p>
       </div>
     </footer>

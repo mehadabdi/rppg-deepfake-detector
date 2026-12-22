@@ -6,9 +6,9 @@
   grid-template-areas:
     "intro"
     "stage"
-    "switches"
     "actions"
     "readout"
+    "switches"
     "trace"
     "spectrum"
     "off";
@@ -60,6 +60,17 @@
   gap: 0.85rem;
 }
 
+.live__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  width: 100%;
+}
+
+.live__game[hidden] {
+  display: none;
+}
+
 .live__note {
   font-size: var(--text-14);
   color: var(--ink-soft);
@@ -67,6 +78,36 @@
 
 .live__off {
   min-height: 1.5rem;
+}
+
+@media (max-width: 40rem) {
+  .live {
+    row-gap: 1rem;
+  }
+  .live__readout,
+  .live__trace,
+  .live__spectrum {
+    margin-top: 0.5rem;
+  }
+  .live__stage {
+    width: 100%;
+  }
+  .live__stage[data-camera="off"] {
+    max-height: max(10rem, 100svh - 22.75rem);
+  }
+  .live__buttons {
+    column-gap: 0.5rem;
+  }
+  .live__game {
+    padding-inline: 1.1rem;
+  }
+}
+
+/* both buttons on one line at 360px */
+@media (max-width: 23rem) {
+  .live__buttons .button {
+    padding-inline: 1.1rem;
+  }
 }
 
 /* measure button */
@@ -83,6 +124,7 @@
 
 .stage {
   position: relative;
+  scroll-margin-top: 0.75rem;
   overflow: hidden;
   aspect-ratio: 4 / 3;
   border-radius: 6px;
@@ -270,6 +312,25 @@
   margin: clamp(2rem, 5vw, 3.5rem) auto 0;
 }
 
+@media (max-width: 40rem) {
+  .game__board {
+    margin-top: 1rem;
+  }
+  .game__count {
+    margin-bottom: -0.65rem;
+  }
+}
+
+/* iPhone SE: the hint between the buttons says this too */
+@media (max-width: 40rem) and (max-height: 36rem) {
+  .view__lede .for-touch {
+    display: none;
+  }
+  .game__board {
+    margin-top: 0.5rem;
+  }
+}
+
 .game__count {
   justify-self: start;
   font-size: var(--text-16);
@@ -394,6 +455,12 @@
   line-height: 1.05;
 }
 
+@media (max-width: 40rem) {
+  .reveal__verdict {
+    font-size: var(--text-24);
+  }
+}
+
 .reveal__verdict[data-truth="real"] { color: var(--pulse-deep); }
 .reveal__verdict[data-truth="ai"] { color: var(--slate); }
 
@@ -410,6 +477,7 @@
   gap: 1rem;
   padding-block: 2rem;
   text-align: center;
+  text-wrap: balance;
 }
 
 .game__score {
@@ -417,6 +485,31 @@
   font-weight: 300;
   font-stretch: 62%;
   line-height: 1;
+}
+
+.game__next {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.75rem;
+}
+
+/* takes no room until there's something to say */
+.game__copied:empty {
+  margin-top: -1rem;
+}
+
+.game__why {
+  display: grid;
+  gap: 0.75rem;
+  max-width: 40rem;
+  margin: 2rem auto 0;
+  padding-top: 2rem;
+  border-top: 1px solid var(--line);
+}
+
+.game__why[hidden] {
+  display: none;
 }
 
 /* ---------- How it works ---------- */
@@ -449,7 +542,8 @@
 }
 
 .how__steps h2,
-.how__heading {
+.how__heading,
+.game__why h2 {
   font-size: var(--text-24);
   font-weight: 600;
   font-stretch: 87.5%;
@@ -457,7 +551,8 @@
 }
 
 .how__steps p,
-.how__prose p {
+.how__prose p,
+.game__why p {
   font-family: var(--font-text);
   font-size: var(--text-18);
   line-height: 1.6;
