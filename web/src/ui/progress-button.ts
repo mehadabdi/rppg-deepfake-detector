@@ -9,6 +9,7 @@ export class ProgressButton {
   private readonly morph: Spring;
   private from = { width: 0, height: 0 };
   private to = { width: 0, height: 0 };
+  private settled?: () => void;
 
   constructor(readonly button: HTMLButtonElement) {
     this.label = button.querySelector(".progress-button__label")!;
@@ -21,6 +22,7 @@ export class ProgressButton {
   }
 
   start(ariaLabel: string): void {
+    this.settled = undefined;
     this.measure();
     this.button.classList.add("is-bar");
     this.button.setAttribute("aria-label", ariaLabel);
@@ -32,7 +34,9 @@ export class ProgressButton {
     this.fill.style.setProperty("--progress", String(Math.min(1, Math.max(0, p))));
   }
 
-  finish(text: string): void {
+  /** `settled` runs once it's a button again. */
+  finish(text: string, settled?: () => void): void {
+    this.settled = settled;
     this.label.textContent = text;
     this.button.removeAttribute("aria-label");
     this.measure();
@@ -60,6 +64,8 @@ export class ProgressButton {
       this.label.style.scale = "";
       this.fill.style.opacity = "0";
       this.progress(0);
+      this.settled?.();
+      this.settled = undefined;
       return;
     }
     style.width = `${this.from.width + (this.to.width - this.from.width) * m}px`;

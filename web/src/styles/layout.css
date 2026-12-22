@@ -78,9 +78,25 @@ main {
   margin-top: 0.5rem;
 }
 
+/* phones: tight enough that the main button shows without scrolling */
 @media (max-width: 40rem) {
+  .masthead {
+    row-gap: 0.4rem;
+    padding-block: 0.9rem 0.5rem;
+  }
   .masthead .tabs {
     width: 100%;
+  }
+  main {
+    padding-top: 1rem;
+  }
+  .view__title {
+    font-size: clamp(2.5rem, 11.6vw, var(--text-48));
+  }
+  .view__lede {
+    margin-top: 0.75rem;
+    font-size: var(--text-18);
+    line-height: 1.35;
   }
 }
 
