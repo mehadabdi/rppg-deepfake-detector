@@ -1,17 +1,17 @@
 """Cut the game's clips into web/public/clips/ and write web/src/data/game.json.
 
-The game shows the first 4 seconds of 20 clips from the outside check, the same
-4 seconds the detectors scored: 10 AI clips, two from each of five generators,
-and 10 real ones. They were picked by eye to be hard to call: AI clips that look
-like ordinary footage, with steady heads, little hand movement and nothing
-glitching, and real clips that look produced, posed or too smooth. The
-detector's scores played no part in the choice. Luma isn't in the game because
-its clips carry the generator's logo or burned-in captions, which would give the
-answer away.
+The game draws on the first 4 seconds of 22 clips from the outside check, the
+same 4 seconds the detectors scored: 11 AI clips and 11 real ones. They were
+picked by eye to be hard to call: AI clips that look like ordinary footage, with
+steady heads, little hand movement and nothing glitching, and real clips that
+look produced, posed or too smooth. The detector's scores played no part in the
+choice. Luma isn't in the game because its clips carry the generator's logo or
+burned-in captions, which would give the answer away.
 
 Every clip is center-cropped to 16:9, scaled to 854x480 and kept at its own
 frame rate, except that a clip above 30 fps is halved, so smoothness doesn't
-give anything away either. Clips from an earlier pick are removed.
+give anything away either. Sora clips are cropped a little tighter to leave out
+the mark in their corner. Clips from an earlier pick are removed.
 
     python web/scripts/make_game_clips.py [--source data/external]
 
@@ -32,10 +32,12 @@ GAME = ROOT / "web/src/data/game.json"
 SECONDS = 4
 SIZE = (854, 480)
 
-GENERATED = ["Sora_5", "Sora_17", "KlingAI_6", "KlingAI_9", "Pika_14", "Pika_15", "PixVerse_7", "PixVerse_13",
-             "Runway_8", "Runway_16"]
-REAL = ["6371970", "6943924", "7507181", "7586536", "8217048", "8489231", "8626640", "13634958", "16526749", "17485070"]
+GENERATED = ["Sora_5", "Sora_11", "Sora_17", "KlingAI_3", "KlingAI_6", "KlingAI_9", "KlingAI_13", "KlingAI_17",
+             "PixVerse_13", "Runway_8", "Runway_16"]
+REAL = ["6371970", "6943924", "7507181", "7586536", "8217048", "8489231", "8626640", "8731389", "13634958", "16526749",
+        "17485070"]
 GENERATORS = {"Sora": "Sora", "KlingAI": "Kling", "Pika": "Pika", "PixVerse": "PixVerse", "Runway": "Runway"}
+TIGHTER = {"Sora": "crop=iw*0.9:ih*0.9:(iw-ow)/2:0"}  # the mark sits in the bottom tenth
 CREDIT = {"ai": "Collected by the Netherlands Forensic Institute", "real": "From Pexels"}
 
 
@@ -48,10 +50,14 @@ def frame_rate(path: Path) -> Fraction:
 def cut(source: Path, out: Path) -> None:
     """The first 4 seconds, center-cropped to 16:9 and scaled down, without sound."""
     rate = frame_rate(source)
-    filters = ["crop=w='min(iw,ih*16/9)':h='min(ih,iw*9/16)'", f"scale={SIZE[0]}:{SIZE[1]}:flags=lanczos"]
+    filters = ["crop=w='min(iw,ih*16/9)':h='min(ih,iw*9/16)'"]
+    if (generator := source.stem.split("_")[0]) in TIGHTER:
+        filters.append(TIGHTER[generator])
+    filters.append(f"scale={SIZE[0]}:{SIZE[1]}:flags=lanczos")
     if rate > 30:
         filters.append(f"fps={rate / 2}")
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(source), "-t", str(SECONDS), "-an",
+                    "-map_metadata", "-1",
                     "-vf", ",".join(filters), "-c:v", "libx264", "-preset", "veryfast", "-crf", "26",
                     "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(out)], check=True)
 

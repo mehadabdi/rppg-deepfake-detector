@@ -1,7 +1,7 @@
 # Game clips
 
-The first 4 seconds of 20 clips from the outside check, center-cropped to 16:9 and scaled to 854×480 by
-`scripts/make_game_clips.py`.
+The first 4 seconds of 22 clips from the outside check, center-cropped to 16:9 and scaled to 854×480 by
+`scripts/make_game_clips.py`. The Sora ones are cropped a little tighter, to leave out the mark in their corner.
 
 - `ai-*.mp4` come from the Netherlands Forensic Institute's
   [synthetic portrait videos](https://huggingface.co/datasets/NetherlandsForensicInstitute/synthetic-portrait-videos),
