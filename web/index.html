@@ -170,16 +170,19 @@
               Blood absorbs green light more than red or blue, so a heartbeat shifts the three colors in a particular
               proportion. A brightness change shifts them all equally. POS, a method published by researchers at
               Philips in 2017, combines the three lines so the brightness direction cancels out and the pulse
-              direction survives.
+              direction survives. In one of my own test recordings, though, the pulse only showed up as brightness.
+              So the demo checks that too, minus whatever the wall behind you is doing, and uses it when its rhythm
+              is much clearer. The research code only uses POS.
             </p>
           </li>
           <li>
             <h2>Find the rhythm</h2>
             <p>
               What's left is filtered to between 42 and 180 beats per minute and split into its rhythms. A heartbeat
-              shows up as one peak that stands well above the rest. The site only names a number when that peak is
-              clear, holds steady for the last ten seconds, and the wall behind you isn't pulsing at the same rate,
-              which would mean a flickering light rather than a heart.
+              shows up as one peak that stands well above the rest. The site says it found your heartbeat when that
+              peak is clear, holds steady for the last ten seconds, and the wall behind you isn't pulsing at the same
+              rate, which would mean a flickering light rather than a heart. Otherwise it shows its best guess and
+              tells you what got in the way. A best guess can be far off.
             </p>
           </li>
         </ol>
@@ -268,12 +271,12 @@
     <div class="explain-panel" id="explain-spectrum" role="dialog" aria-label="Strongest rhythm" hidden>
       <h3>Strongest rhythm</h3>
       <p>The same signal split into rhythms from 40 to 180 beats per minute. A heartbeat is one tall peak; noise is a row of small ones.</p>
-      <p>A number only counts when the peak stands clear of the rest, stays put for the last ten seconds, and the wall behind you isn't pulsing at the same rate.</p>
+      <p>It counts as found when the peak stands clear of the rest, stays put for the last ten seconds, and the wall behind you isn't pulsing at the same rate. Anything less is a best guess.</p>
     </div>
     <div class="explain-panel" id="explain-amplify" role="dialog" aria-label="Amplify" hidden>
       <h3>Amplify</h3>
       <p>Tints your face with the pulse it measured, about a hundred times stronger than the real change, so you can see it.</p>
-      <p>It turns on after a clear beat, or a faint one that still held its rate, and stays off when there's no rhythm at all, because amplifying noise would make any face look like it's beating.</p>
+      <p>It turns on once there's a number. After a best guess it shows the strongest rhythm it found, which might not be your heart.</p>
     </div>
 
     <script type="module" src="/src/main.ts"></script>

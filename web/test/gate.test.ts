@@ -1,25 +1,29 @@
 import { describe, expect, it } from "vitest";
-import { faint, judge, type Evidence } from "../src/pulse/gate";
+import { judge, type Evidence } from "../src/pulse/gate";
 
-const base: Evidence = { bpm: 72, snrDb: 2, recentBpm: [71, 72, 73], wallBpm: null, faceShare: 1 };
+const base: Evidence = { bpm: 72, snrDb: 2, recentBpm: [71, 72, 73], wall: { bpm: 110, snrDb: -4 }, faceShare: 1 };
+const reason = (e: Evidence) => {
+  const verdict = judge(e);
+  return verdict.clear ? "clear" : verdict.reason;
+};
 
-describe("faint", () => {
-  it("accepts a weak peak that held its rate", () => {
-    const e = { ...base, snrDb: -2, recentBpm: [65, 72, 79] };
-    expect(judge(e).clear).toBe(false);
-    expect(faint(e)).toBe(true);
+describe("judge", () => {
+  it("accepts a clear, steady peak", () => {
+    expect(judge(base)).toEqual({ clear: true, bpm: 72 });
+    expect(reason({ ...base, wall: null })).toBe("clear");
   });
 
-  it("rejects a peak lost in the noise", () => {
-    expect(faint({ ...base, snrDb: -5 })).toBe(false);
+  it("ignores a wall that peaks at the same rate by chance", () => {
+    expect(reason({ ...base, wall: { bpm: 74, snrDb: -3 } })).toBe("clear");
   });
 
-  it("rejects a rate that wandered", () => {
-    expect(faint({ ...base, snrDb: -1, recentBpm: [60, 72, 85] })).toBe(false);
+  it("catches a wall that really pulses", () => {
+    expect(reason({ ...base, wall: { bpm: 74, snrDb: 3 } })).toBe("light");
   });
 
-  it("never counts a pulsing wall or a missing face", () => {
-    expect(faint({ ...base, snrDb: -1, wallBpm: 74 })).toBe(false);
-    expect(faint({ ...base, snrDb: -1, faceShare: 0.5 })).toBe(false);
+  it("says what got in the way", () => {
+    expect(reason({ ...base, snrDb: -1 })).toBe("noise");
+    expect(reason({ ...base, recentBpm: [60, 72, 73] })).toBe("unsteady");
+    expect(reason({ ...base, faceShare: 0.8 })).toBe("face");
   });
 });

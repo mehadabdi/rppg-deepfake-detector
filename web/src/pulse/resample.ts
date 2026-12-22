@@ -17,11 +17,14 @@ export function resample(times: ArrayLike<number>, values: readonly RGB[], start
   return out;
 }
 
+/** Lowest rate the filters can work with. Slower cameras are upsampled to it. */
+const MIN_FPS = 10;
+
 /** fps from the median frame gap. */
 export function frameRate(times: ArrayLike<number>): number {
   const gaps: number[] = [];
   for (let i = Math.max(1, times.length - 300); i < times.length; i++) gaps.push(times[i] - times[i - 1]);
   gaps.sort((a, b) => a - b);
   const median = gaps[gaps.length >> 1];
-  return median > 0 ? Math.round(1 / median) : 30;
+  return median > 0 ? Math.max(MIN_FPS, Math.round(1 / median)) : 30;
 }
