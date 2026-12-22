@@ -254,6 +254,7 @@
 
 .game__board {
   display: grid;
+  grid-template-columns: minmax(0, 1fr); /* the deck's aspect ratio can't widen the column */
   justify-items: center;
   gap: 1.25rem;
   max-width: 40rem;
@@ -342,6 +343,12 @@
 
 .game__choices .hold--ai { justify-self: start; }
 .game__choices .hold--real { justify-self: end; }
+
+@media (max-width: 24rem) {
+  .game__choices .hold {
+    min-width: 7rem;
+  }
+}
 
 .game__hint {
   font-size: var(--text-14);

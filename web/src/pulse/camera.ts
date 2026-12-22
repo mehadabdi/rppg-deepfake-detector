@@ -8,6 +8,16 @@ import { FaceTracker } from "./tracker";
 const DETECT_WIDTH = 480;
 const KEEP_SECONDS = 45;
 const STALE_SECONDS = 0.5;
+/** Time for new settings to show in the picture. */
+const SETTLE_MS = 400;
+/** Time for auto exposure to find its level again. */
+const AUTO_MS = 1000;
+/** Longest wait for a camera that doesn't answer. */
+const LOCK_TIMEOUT_MS = 4000;
+/** Locking shouldn't change the brightness by more than this. */
+const MAX_JUMP = 0.15;
+
+const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 export interface Sample {
   t: number;
@@ -30,7 +40,7 @@ export interface FrameView {
 
 export class CameraError extends Error {
   constructor(
-    public readonly kind: "blocked" | "missing" | "insecure" | "busy" | "model",
+    public readonly kind: "blocked" | "missing" | "unsupported" | "busy" | "model",
     message: string,
   ) {
     super(message);
@@ -40,7 +50,7 @@ export class CameraError extends Error {
 function cameraError(err: unknown): CameraError {
   const name = err instanceof DOMException ? err.name : "";
   if (name === "NotAllowedError" || name === "SecurityError") {
-    return new CameraError("blocked", "Camera access is blocked. Allow it in your browser's settings for this site, then try again.");
+    return new CameraError("blocked", "Camera access is blocked. Allow it for this site and try again. If you're inside another app, open pulsechecks.app in Safari or Chrome.");
   }
   if (name === "NotFoundError" || name === "OverconstrainedError") {
     return new CameraError("missing", "No camera was found on this device.");
@@ -99,11 +109,18 @@ export class PulseCamera {
   private readonly tracker = new FaceTracker();
   private detecting = false;
   private lastSeen = -Infinity;
+  /** whether the last detection had a face, however long it took */
+  private inFrame = false;
   private nextId = 0;
   private closed = false;
   // picked on the first frame so clocks never mix
   private clock: "capture" | "media" | "page" | null = null;
   private lastT = -Infinity;
+  private locked = false;
+  private lockable = true;
+  // goes up on every unlock, so a lock still in progress knows to stop
+  private unlocks = 0;
+  private released = Promise.resolve();
 
   private constructor(
     private readonly video: HTMLVideoElement,
@@ -111,23 +128,25 @@ export class PulseCamera {
     private readonly worker: Worker,
   ) {
     worker.addEventListener("message", ({ data }: MessageEvent<Reply>) => {
-      if (data.type !== "faces") return;
       this.detecting = false;
-      this.tracker.update(data.faces);
-      if (data.faces.length) this.lastSeen = performance.now() / 1000;
+      this.inFrame = data.type === "faces" && data.faces.length > 0;
+      if (this.inFrame) this.lastSeen = performance.now() / 1000;
+      if (data.type === "faces") this.tracker.update(data.faces);
     });
     this.schedule();
   }
 
   static async open(video: HTMLVideoElement, modelUrl: string): Promise<PulseCamera> {
     if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
-      throw new CameraError("insecure", "The camera needs a secure (https) page.");
+      throw new CameraError("unsupported", "This browser can't use the camera. Open pulsechecks.app in Safari or Chrome.");
     }
     const worker = new Worker(new URL("./detect.worker.ts", import.meta.url), { type: "module" });
     const ready = new Promise<void>((resolve, reject) => {
+      const failed = () => reject(new CameraError("model", "The face detector didn't load. Reload the page to try again."));
+      worker.addEventListener("error", failed);
       worker.addEventListener("message", ({ data }: MessageEvent<Reply>) => {
         if (data.type === "ready") resolve();
-        if (data.type === "error") reject(new CameraError("model", "The face detector didn't load. Reload the page to try again."));
+        if (data.type === "error") failed();
       });
       worker.postMessage({ type: "load", model: new URL(modelUrl, location.href).href } satisfies Request);
     });
@@ -164,54 +183,87 @@ export class PulseCamera {
 
   close(): void {
     this.closed = true;
-    this.stream.getTracks().forEach((t) => t.stop());
     this.worker.terminate();
     this.video.srcObject = null;
+    const stop = () => this.stream.getTracks().forEach((t) => t.stop());
+    // back to auto first, so the next app doesn't find the camera locked
+    void Promise.race([this.unlockSettings(), wait(SETTLE_MS)]).finally(stop);
   }
 
   /** Lock exposure, white balance and focus where supported (mostly Chrome). Auto adjustments drown out the pulse. */
-  async lockSettings(): Promise<void> {
+  lockSettings(): Promise<void> {
+    return Promise.race([this.lock(), wait(LOCK_TIMEOUT_MS)]);
+  }
+
+  private async lock(): Promise<void> {
     const track = this.stream.getVideoTracks()[0];
-    if (!track?.getCapabilities) return;
+    if (!track?.getCapabilities || !this.lockable) return;
+    const again = this.locked;
+    const released = this.unlockSettings();
+    const { unlocks } = this;
+    const stale = () => this.closed || unlocks !== this.unlocks;
+    if (again) {
+      // the light may have changed since the last measurement
+      await released;
+      await wait(AUTO_MS);
+      if (stale()) return;
+    }
+
     const caps = track.getCapabilities() as MediaTrackCapabilities & ImageControls;
     const now = track.getSettings() as MediaTrackSettings & ImageControls;
     const can = (modes: string | string[] | undefined) => (Array.isArray(modes) ? modes.includes("manual") : modes === "manual");
-    const lock: ImageControls = {};
-    if (can(caps.exposureMode)) {
-      lock.exposureMode = "manual";
-      if (now.exposureTime !== undefined) lock.exposureTime = now.exposureTime;
-    }
-    if (can(caps.whiteBalanceMode)) {
-      lock.whiteBalanceMode = "manual";
-      if (now.colorTemperature !== undefined) lock.colorTemperature = now.colorTemperature;
-    }
-    if (can(caps.focusMode)) {
-      lock.focusMode = "manual";
-      if (now.focusDistance !== undefined) lock.focusDistance = now.focusDistance;
-    }
+    const controls: ImageControls[] = [];
+    if (can(caps.exposureMode)) controls.push({ exposureMode: "manual", exposureTime: now.exposureTime });
+    if (can(caps.whiteBalanceMode)) controls.push({ whiteBalanceMode: "manual", colorTemperature: now.colorTemperature });
+    if (can(caps.focusMode)) controls.push({ focusMode: "manual", focusDistance: now.focusDistance });
+    if (!controls.length) return;
+
+    const before = this.level();
+    this.locked = true;
     // one at a time so one failure doesn't block the rest
-    for (const [key, mode] of [["exposureMode", "exposureTime"], ["whiteBalanceMode", "colorTemperature"], ["focusMode", "focusDistance"]] as const) {
-      if (!lock[key]) continue;
-      const one: ImageControls = { [key]: "manual" };
-      if (lock[mode] !== undefined) one[mode] = lock[mode];
-      try {
-        await track.applyConstraints({ advanced: [one as MediaTrackConstraintSet] });
-      } catch {
-        // unsupported, leave on auto
-      }
+    for (const control of controls) {
+      await track.applyConstraints({ advanced: [control as MediaTrackConstraintSet] }).catch(() => {});
+      if (stale()) return;
+    }
+    await wait(SETTLE_MS);
+    if (stale()) return;
+    // some webcams report the wrong exposure time, and locking to it turns the picture dark or white
+    if (before > 0 && Math.abs(this.level() / before - 1) > MAX_JUMP) {
+      this.lockable = false;
+      await this.unlockSettings();
+      await wait(AUTO_MS);
     }
   }
 
-  unlockSettings(): void {
+  /** Resolves once the camera is back on auto. */
+  unlockSettings(): Promise<void> {
+    this.unlocks++;
+    if (this.locked) {
+      this.locked = false;
+      this.released = this.auto();
+    }
+    return this.released;
+  }
+
+  private async auto(): Promise<void> {
     const track = this.stream.getVideoTracks()[0];
-    if (!track?.getCapabilities || this.closed) return;
     const caps = track.getCapabilities() as MediaTrackCapabilities & ImageControls;
     const auto: ImageControls = {};
     const has = (modes: string | string[] | undefined) => Array.isArray(modes) && modes.includes("continuous");
     if (has(caps.exposureMode)) auto.exposureMode = "continuous";
     if (has(caps.whiteBalanceMode)) auto.whiteBalanceMode = "continuous";
     if (has(caps.focusMode)) auto.focusMode = "continuous";
-    if (Object.keys(auto).length) track.applyConstraints({ advanced: [auto as MediaTrackConstraintSet] }).catch(() => {});
+    await track.applyConstraints({ advanced: [auto as MediaTrackConstraintSet] }).catch(() => {});
+  }
+
+  /** Mean brightness of the current picture. */
+  private level(): number {
+    const { width, height } = this.small.canvas;
+    this.small.drawImage(this.video, 0, 0, width, height);
+    const { data } = this.small.getImageData(0, 0, width, height);
+    let sum = 0;
+    for (let i = 0; i < data.length; i += 4) sum += data[i] + data[i + 1] + data[i + 2];
+    return sum / data.length;
   }
 
   since(t: number): Sample[] {
@@ -220,8 +272,13 @@ export class PulseCamera {
     return this.samples.slice(i);
   }
 
+  get latest(): Sample | undefined {
+    return this.samples[this.samples.length - 1];
+  }
+
+  /** Camera time, 0 before the first face. */
   get now(): number {
-    return this.samples.length ? this.samples[this.samples.length - 1].t : 0;
+    return this.latest?.t ?? 0;
   }
 
   private schedule(): void {
@@ -257,12 +314,16 @@ export class PulseCamera {
 
   private frame(t: number): void {
     const { videoWidth: width, videoHeight: height } = this.video;
-    // drop duplicate or out-of-order frames
-    if (width && height && t > this.lastT) {
-      this.lastT = t;
-      this.capture(t, width, height);
+    try {
+      // drop duplicate or out-of-order frames
+      if (width && height && t > this.lastT) {
+        this.lastT = t;
+        this.capture(t, width, height);
+      }
+    } finally {
+      // one bad frame shouldn't stop the camera
+      this.schedule();
     }
-    this.schedule();
   }
 
   private capture(t: number, width: number, height: number): void {
@@ -289,7 +350,7 @@ export class PulseCamera {
     }
 
     const face = this.tracker.current();
-    const found = performance.now() / 1000 - this.lastSeen < STALE_SECONDS;
+    const found = this.inFrame || performance.now() / 1000 - this.lastSeen < STALE_SECONDS;
     if (!face) {
       this.onFrame?.({ width, height, box: null, landmarks: null, regions: null, found: false });
       return;

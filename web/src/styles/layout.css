@@ -33,18 +33,6 @@
   transition-duration: 0.06s;
 }
 
-.masthead__source {
-  margin-left: auto;
-  font-size: var(--text-16);
-  color: var(--ink-soft);
-  text-decoration: none;
-}
-
-.masthead__source:hover {
-  color: var(--ink);
-  text-decoration: underline;
-}
-
 main {
   width: var(--page);
   margin-inline: auto;
@@ -91,12 +79,14 @@ main {
 }
 
 @media (max-width: 40rem) {
-  .masthead__source {
-    margin-left: 0;
-    order: 2;
-  }
   .masthead .tabs {
-    order: 3;
     width: 100%;
+  }
+}
+
+/* all four tabs fit on a small phone */
+@media (max-width: 24rem) {
+  .masthead .tabs__item {
+    padding-inline: 0.65rem;
   }
 }

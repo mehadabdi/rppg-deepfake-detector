@@ -1,7 +1,7 @@
-import { read, wave, type Reading } from "../pulse/analysis";
+import { inView, read, wave, type Mode } from "../pulse/analysis";
 import { BeatFinder } from "../pulse/beats";
 import { PulseCamera, type FrameView } from "../pulse/camera";
-import { faint, judge, type Evidence, type Verdict } from "../pulse/gate";
+import { judge, type Reason } from "../pulse/gate";
 import { StripChart, SpectrumChart } from "../ui/charts";
 import { conceal, reveal } from "../ui/handoff";
 import { LiquidHeart } from "../ui/heart";
@@ -15,20 +15,38 @@ const FIRST_READING_SECONDS = 8;
 /** Window for the steadiness check. */
 const STEADY_SECONDS = 10;
 const TRACE_SECONDS = 8;
+/** Time without a face before saying so. */
+const FACE_PATIENCE_MS = 3000;
 /** Max opacity of the amplify tint. */
 const PEAK_TINT = 0.42;
 /** Max fill level of the heart. */
 const FULL = 0.72;
 const MODEL = "models/yunet.onnx";
 
-const WHY_NOT: Record<Exclude<Verdict, { clear: true }>["reason"], string> = {
+const HOLD = "Hold still and keep your face in the light.";
+const NO_FACE = "No face in view. Move into the frame and face the light.";
+const MISSED = "Your face was out of view for most of that. Stay in the frame for the whole 30 seconds and try again.";
+
+/** Follows a best guess. */
+const HINTS: Record<Reason, string> = {
   noise:
-    "No clear beat. The strongest rhythm didn't stand out from the noise. More light on your face usually helps, ideally from a window in front of you.",
-  unsteady: "No clear beat. The reading kept moving, which usually means the head moved. Rest your arms and try again.",
+    "The signal was weak, so treat the number as rough. More light on your face usually helps, ideally from a window in front of you.",
+  unsteady: "The reading kept moving, which usually means the head moved. Rest your arms and try again for a better one.",
   light:
-    "No clear beat. The wall behind you was pulsing at the same rate, which points to a flickering light or screen, not your heart. Daylight works best.",
-  face: "No clear beat. Your face was out of view too often. Keep it in the frame for the whole 30 seconds.",
+    "The wall behind you was pulsing at the same rate, so this could be a flickering light or screen instead of your heart. Daylight works best.",
+  face: "Your face was out of view for part of it. Stay in the frame for the whole 30 seconds for a better one.",
 };
+
+interface Session {
+  /** camera time once its settings are locked, earlier samples don't count */
+  after: number;
+  /** first sample with a face in it */
+  start: number | null;
+  /** page time a face was last in view */
+  seen: number;
+  readings: { t: number; bpm: number }[];
+  timer: number;
+}
 
 type Box = [number, number, number, number];
 
@@ -78,18 +96,19 @@ export function live(root: HTMLElement, dot: HTMLElement) {
   });
 
   let camera: PulseCamera | null = null;
-  let session: { start: number; readings: { t: number; bpm: number }[]; timer: number } | null = null;
-  let result: Verdict | null = null;
+  let session: Session | null = null;
+  // a result is on screen
+  let done = false;
   let beats: BeatFinder | null = null;
-  // clear or faint beat found
-  let pulsing = false;
+  let mode: Mode = "color";
   let opening = false;
 
   spectrum.draw(null, null, false);
   trace.draw(null);
 
   const say = (text: string) => {
-    statusText.textContent = text;
+    // screen readers repeat a status that is set again
+    if (statusText.textContent !== text) statusText.textContent = text;
   };
 
   const showBpm = (bpm: number | null, tone: "idle" | "tentative" | "clear") => {
@@ -98,9 +117,9 @@ export function live(root: HTMLElement, dot: HTMLElement) {
   };
 
   const resetResult = () => {
-    result = null;
+    done = false;
     beats = null;
-    pulsing = false;
+    mode = "color";
     amplify.set(false);
     amplify.disabled = true;
     badge.hidden = true;
@@ -151,22 +170,33 @@ export function live(root: HTMLElement, dot: HTMLElement) {
     showBpm(null, "idle");
     spectrum.draw(null, null, false);
     heart.fill(0.08);
-    void camera.lockSettings();
-    session = { start: camera.now, readings: [], timer: window.setInterval(tick, 250) };
+    const active = camera;
+    const next: Session = { after: Infinity, start: null, seen: performance.now(), readings: [], timer: window.setInterval(tick, 250) };
+    session = next;
+    void active.lockSettings().finally(() => (next.after = active.now));
     measure.start("Stop measuring");
-    say("Hold still and keep your face in the light.");
+    say(HOLD);
   }
 
   function cancel(): void {
     if (!session) return;
     clearInterval(session.timer);
     session = null;
-    camera?.unlockSettings();
+    void camera?.unlockSettings();
     measure.finish("Find my heartbeat");
+    say("Looking for your face.");
   }
 
   function tick(): void {
     if (!camera || !session) return;
+    const { latest } = camera;
+    if (latest?.found) {
+      session.seen = performance.now();
+      if (latest.t > session.after) session.start ??= latest.t;
+    }
+    say(performance.now() - session.seen > FACE_PATIENCE_MS ? NO_FACE : HOLD);
+    if (session.start === null) return;
+
     const elapsed = camera.now - session.start;
     measure.progress(elapsed / MEASURE_SECONDS);
     heart.fill(0.08 + (FULL - 0.08) * Math.min(1, elapsed / MEASURE_SECONDS));
@@ -182,68 +212,65 @@ export function live(root: HTMLElement, dot: HTMLElement) {
   }
 
   function finish(): void {
-    if (!camera || !session) return;
+    if (!camera || !session || session.start === null) return;
     const { start: t0, readings } = session;
     clearInterval(session.timer);
     session = null;
+    done = true;
     // keep settings locked for the amplify view
-    const reading: Reading | null = read(camera.since(t0).filter((s) => s.t <= t0 + MEASURE_SECONDS));
-    const evidence: Evidence | null = reading && {
-      bpm: reading.face.bpm,
-      snrDb: reading.face.snrDb,
-      recentBpm: readings.filter((r) => r.t >= MEASURE_SECONDS - STEADY_SECONDS).map((r) => r.bpm),
-      wallBpm: reading.wallBpm,
-      faceShare: reading.faceShare,
-    };
-    const verdict: Verdict = evidence ? judge(evidence) : { clear: false, reason: "face", bpm: 0 };
-    result = verdict;
+    const samples = camera.since(t0).filter((s) => s.t <= t0 + MEASURE_SECONDS);
+    const whole = read(samples);
+    const verdict =
+      whole &&
+      judge({
+        bpm: whole.face.bpm,
+        snrDb: whole.face.snrDb,
+        recentBpm: readings.filter((r) => r.t >= MEASURE_SECONDS - STEADY_SECONDS).map((r) => r.bpm),
+        wall: whole.wall,
+        faceShare: whole.faceShare,
+      });
+    // if the face left the frame, guess from the longest stretch it was in
+    const reading = verdict && !verdict.clear && verdict.reason === "face" ? read(inView(samples)) : whole;
 
-    if (!verdict.clear && evidence && faint(evidence)) {
-      pulsing = true;
-      showBpm(verdict.bpm, "tentative");
-      spectrum.draw(reading!.face.spectrum, verdict.bpm, false);
-      say(
-        `Found a faint beat, about ${Math.round(verdict.bpm)} BPM. It didn't stand out enough to count as a clear reading, so treat the number as rough. More light on your face makes it stronger.`,
-      );
-      beats = new BeatFinder(verdict.bpm);
-      amplify.disabled = false;
-      amplify.set(true);
-      boxes.set(false);
-      measure.finish("Measure again");
-    } else if (verdict.clear) {
-      pulsing = true;
-      showBpm(verdict.bpm, "clear");
-      spectrum.draw(reading!.face.spectrum, verdict.bpm, true);
-      say("Found it. One rhythm stands well clear of the noise, and it held steady.");
-      beats = new BeatFinder(verdict.bpm);
-      amplify.disabled = false;
-      amplify.set(true);
-      boxes.set(false); // so the boxes don't cover the face it's about to show
-      measure.finish("Measure again");
-    } else {
+    if (!verdict || !reading || reading.seconds < FIRST_READING_SECONDS) {
       showBpm(null, "idle");
-      say(WHY_NOT[verdict.reason]);
+      say(MISSED);
       heart.fill(0.3);
       measure.finish("Try again");
+      return;
     }
+    const { bpm } = reading.face;
+    showBpm(bpm, verdict.clear ? "clear" : "tentative");
+    spectrum.draw(reading.face.spectrum, bpm, verdict.clear);
+    say(
+      verdict.clear
+        ? "Found it. One rhythm stands well clear of the noise, and it held steady."
+        : `Best guess: about ${Math.round(bpm)} BPM. ${HINTS[verdict.reason]}`,
+    );
+    mode = reading.mode;
+    beats = new BeatFinder(bpm);
+    amplify.disabled = false;
+    amplify.set(true);
+    boxes.set(false); // so the boxes don't cover the face it's about to show
+    measure.finish("Measure again");
   }
 
   function frame(view: FrameView): void {
     const ctx = sizeCanvas(overlay);
     if (!view.box || !view.regions) {
-      if (!session && !result && !opening) say("Looking for your face.");
+      if (!session && !done && !opening) say("Looking for your face.");
       return;
     }
-    if (!session && !result && statusText.textContent === "Looking for your face.") {
+    if (!session && !done && statusText.textContent === "Looking for your face.") {
       say("Ready. Press the button and hold still for 30 seconds.");
     }
     const map = cover(view.width, view.height, overlay.clientWidth, overlay.clientHeight);
     if (boxes.on) drawBoxes(ctx, map, view.box, Object.values(view.regions));
 
     const recent = camera!.since(camera!.now - TRACE_SECONDS);
-    const pulse = wave(recent);
+    const pulse = wave(recent, mode);
     trace.draw(pulse?.values ?? null);
-    if (!pulse || !pulsing || !beats) return;
+    if (!pulse || !beats) return;
 
     if (beats.update(pulse.values, pulse.fps, pulse.end).length) {
       heart.slosh();
@@ -308,6 +335,9 @@ export function live(root: HTMLElement, dot: HTMLElement) {
     start();
   });
   stopButton.addEventListener("click", close);
+  window.addEventListener("pagehide", () => {
+    if (camera) close();
+  });
 
   return {
     leave(): void {
