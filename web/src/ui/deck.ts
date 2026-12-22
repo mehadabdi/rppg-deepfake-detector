@@ -10,7 +10,7 @@ const FLING: SpringConfig = { stiffness: 60, damping: 12 };
 const TILT_PER_SPEED = 0.018;
 const MAX_TILT = 22;
 
-/** Swipeable card: left for AI, right for Real. Tilts with drag speed. */
+/** Card to drag with a mouse: left for AI, right for Real. Tilts with drag speed. */
 export class SwipeCard {
   private readonly x: Spring;
   private readonly y: Spring;
@@ -60,8 +60,18 @@ export class SwipeCard {
     this.onAnswer(answer);
   }
 
+  /** Back to the middle, ready for another clip. */
+  reset(): void {
+    this.gone = false;
+    this.start = null;
+    this.x.config = RETURN;
+    for (const spring of [this.x, this.y, this.tilt]) spring.jump(0);
+    this.card.removeAttribute("style");
+  }
+
   private grab(e: PointerEvent): void {
-    if (this.gone || e.button !== 0) return;
+    // on a phone, a sideways swipe can also send the browser back a page
+    if (this.gone || e.button !== 0 || e.pointerType !== "mouse") return;
     this.card.setPointerCapture(e.pointerId);
     const r = this.card.getBoundingClientRect();
     this.grabAbove = e.clientY < r.top + r.height / 2;
