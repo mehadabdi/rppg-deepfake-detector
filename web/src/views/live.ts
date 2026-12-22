@@ -24,6 +24,7 @@ const PEAK_TINT = 0.42;
 const FULL = 0.72;
 const MODEL = "models/yunet.onnx";
 
+const OFF = "Camera off. Press the button to measure again.";
 const HOLD = "Hold still and keep your face in the light.";
 const NO_FACE = "No face in view. Move into the frame and face the light.";
 const MISSED = "Your face was out of view for most of that. Stay in the frame for the whole 30 seconds and try again.";
@@ -103,7 +104,8 @@ export function live(root: HTMLElement, dot: HTMLElement) {
   let done = false;
   let beats: BeatFinder | null = null;
   let mode: Mode = "color";
-  let opening = false;
+  // set while the camera is starting
+  let opening: AbortController | null = null;
 
   spectrum.draw(null, null, false);
   trace.draw(null);
@@ -134,19 +136,22 @@ export function live(root: HTMLElement, dot: HTMLElement) {
   };
 
   async function open(): Promise<boolean> {
-    opening = true;
+    const { signal } = (opening = new AbortController());
     measure.button.disabled = true;
     conceal(statusBox);
     say("Starting the camera and the face detector.");
     try {
-      camera = await PulseCamera.open(video, MODEL);
+      camera = await PulseCamera.open(video, MODEL, signal);
     } catch (err) {
-      say(err instanceof Error ? err.message : "The camera couldn't start.");
-      offerGame();
+      if (signal.aborted) say(OFF);
+      else {
+        say(err instanceof Error ? err.message : "The camera couldn't start.");
+        offerGame();
+      }
       await reveal(statusBox);
       return false;
     } finally {
-      opening = false;
+      opening = null;
       measure.button.disabled = false;
     }
     camera.onFrame = frame;
@@ -169,7 +174,7 @@ export function live(root: HTMLElement, dot: HTMLElement) {
     spectrum.draw(null, null, false);
     showBpm(null, "idle");
     heart.fill(0.08);
-    say("Camera off. Press the button to measure again.");
+    say(OFF);
   }
 
   function start(): void {
@@ -345,13 +350,12 @@ export function live(root: HTMLElement, dot: HTMLElement) {
     start();
   });
   stopButton.addEventListener("click", close);
-  window.addEventListener("pagehide", () => {
-    if (camera) close();
-  });
 
-  return {
-    leave(): void {
-      if (camera) close();
-    },
+  const leave = () => {
+    opening?.abort();
+    if (camera) close();
   };
+  window.addEventListener("pagehide", leave);
+
+  return { leave };
 }
