@@ -33,6 +33,18 @@
   transition-duration: 0.06s;
 }
 
+.masthead__source {
+  margin-left: auto;
+  font-size: var(--text-16);
+  color: var(--ink-soft);
+  text-decoration: none;
+}
+
+.masthead__source:hover {
+  color: var(--ink);
+  text-decoration: underline;
+}
+
 main {
   width: var(--page);
   margin-inline: auto;
@@ -84,7 +96,12 @@ main {
     row-gap: 0.4rem;
     padding-block: 0.9rem 0.5rem;
   }
+  .masthead__source {
+    margin-left: 0;
+    order: 2;
+  }
   .masthead .tabs {
+    order: 3;
     width: 100%;
   }
   main {
