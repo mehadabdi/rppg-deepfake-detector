@@ -136,7 +136,8 @@ export class PulseCamera {
     this.schedule();
   }
 
-  static async open(video: HTMLVideoElement, modelUrl: string): Promise<PulseCamera> {
+  /** `signal` turns the camera off if the visitor leaves while it's still starting. */
+  static async open(video: HTMLVideoElement, modelUrl: string, signal: AbortSignal): Promise<PulseCamera> {
     if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
       throw new CameraError("unsupported", "This browser can't use the camera. Open pulsechecks.app in Safari or Chrome.");
     }
@@ -150,6 +151,8 @@ export class PulseCamera {
       });
       worker.postMessage({ type: "load", model: new URL(modelUrl, location.href).href } satisfies Request);
     });
+    const left = new Promise<never>((_, reject) => signal.addEventListener("abort", () => reject(signal.reason)));
+    left.catch(() => {}); // it may reject before anything waits on it
 
     let stream: MediaStream;
     try {
@@ -171,10 +174,10 @@ export class PulseCamera {
       video.srcObject = stream;
       video.muted = true;
       video.playsInline = true;
-      await video.play();
-      await ready;
+      await Promise.race([left, video.play().then(() => ready)]);
     } catch (err) {
       stream.getTracks().forEach((t) => t.stop());
+      video.srcObject = null;
       worker.terminate();
       throw err instanceof CameraError ? err : cameraError(err);
     }
@@ -313,6 +316,7 @@ export class PulseCamera {
   }
 
   private frame(t: number): void {
+    if (this.closed) return;
     const { videoWidth: width, videoHeight: height } = this.video;
     try {
       // drop duplicate or out-of-order frames
